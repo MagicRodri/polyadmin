@@ -33,7 +33,7 @@
    rather than walking every choice. #}
 <div class="{{ ui('combobox') }}" data-label="{{ selected_label.value or placeholder }}"
      x-data="adminSelect()" x-init="hydrate()" x-id="['select-option', 'select-listbox']"
-     @keydown.escape="closeToTrigger()" @click.outside="close()">
+     @keydown.escape="closeToTrigger()" @click.outside="$refs.options.contains($event.target) || close()">
   <input type="hidden" name="{{ name }}" x-ref="hiddenInput" value="{{ selected if selected is not none else '' }}">
   <button type="button" x-ref="trigger" @click="toggle()"
           :aria-expanded="open ? 'true' : 'false'" aria-haspopup="listbox"

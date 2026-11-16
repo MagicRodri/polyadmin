@@ -229,6 +229,17 @@ def test_inline_relation_controls_are_not_clipped(admin_page):
     assert not clipped, "the row's popover is inside a clipping ancestor"
 
 
+def test_choosing_in_a_multi_select_keeps_it_open(admin_page):
+    admin_page.goto(f"{ADMIN_URL}/users/create")
+    admin_page.locator('[x-data="adminMultiSelect()"] button[aria-haspopup=listbox]').first.click()
+    options = admin_page.locator('[role="listbox"] [role="option"]:visible')
+    label = options.first.get_attribute("data-label")
+    options.first.click()
+    admin_page.wait_for_timeout(300)
+    expect(admin_page.locator('[role="listbox"]:visible')).to_have_count(1)
+    expect(options.filter(has_text=label)).to_have_count(0)
+    expect(options.first).to_be_visible()
+
 def test_no_admin_page_scrolls_sideways(admin_page):
     for path in ("", "/users", "/users/create", "/organizations/1", "/organizations/1/edit"):
         admin_page.goto(f"{ADMIN_URL}{path}")
@@ -578,6 +589,9 @@ def test_the_organization_filter_is_searchable(admin_page):
     search = admin_page.locator('[role="listbox"] input[x-ref="search"]:visible')
     expect(search).to_be_focused()
     search.click()
+    # Outlast the close transition: a click that wrongly counts as outside
+    # the portalled listbox would only hide it once that has run.
+    admin_page.wait_for_timeout(300)
     expect(search).to_be_visible()
     options = admin_page.locator('[role="listbox"] [role="option"]:visible')
     before = options.count()

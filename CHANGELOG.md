@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0b9] — 2026-11-16
+
+### Fixed
+
+- Portalled comboboxes and menus stay open when interacting with their
+  contents, and table menus are no longer clipped by the table viewport.
+- Action buttons wrap on narrow screens instead of overflowing the page.
+
 ## [0.1.0b8] — 2026-10-29
 
 ### Added
@@ -99,7 +107,8 @@ First beta:
 - French and Russian translations.
 - The FastAPI adapter.
 
-[Unreleased]: https://github.com/MagicRodri/polyadmin/compare/v0.1.0b7...HEAD
+[Unreleased]: https://github.com/MagicRodri/polyadmin/compare/v0.1.0b9...HEAD
+[0.1.0b9]: https://github.com/MagicRodri/polyadmin/compare/v0.1.0b7...v0.1.0b9
 [0.1.0b7]: https://github.com/MagicRodri/polyadmin/compare/v0.1.0b6...v0.1.0b7
 [0.1.0b6]: https://github.com/MagicRodri/polyadmin/compare/v0.1.0b5...v0.1.0b6
 [0.1.0b5]: https://github.com/MagicRodri/polyadmin/compare/v0.1.0b4...v0.1.0b5

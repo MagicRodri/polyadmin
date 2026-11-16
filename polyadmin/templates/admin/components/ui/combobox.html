@@ -40,7 +40,7 @@
        selectActive() { if (this.activeEl) this.activeEl.click(); }
      }"
      x-init="query = $refs.textInput.value;"
-     @click.outside="open = false">
+     @click.outside="$refs.results.contains($event.target) || (open = false)">
   <input x-ref="hiddenInput" type="hidden" name="{{ name }}"
          value="{{ selected_pk if selected_pk is not none else '' }}">
   <div x-ref="trigger" class="{{ ui('combobox', 'trigger') }}">

@@ -91,7 +91,7 @@
           <span class="inline-flex h-8 items-center">{{ _(model_admin.get_field(name).label) }}</span>
           {% else %}
           <div class="relative inline-flex" x-data="{ open: false }"
-               @keydown.escape="open = false" @click.outside="open = false">
+               @keydown.escape="open = false" @click.outside="$refs.panel.contains($event.target) || (open = false)">
             <button type="button" x-ref="sort{{ loop.index }}" @click="open = !open"
                     :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu"
                     class="-ml-3 h-8 gap-1 {{ ui('button', 'ghost-muted', 'size-xs') }} data-[state=open]:bg-accent">
@@ -100,7 +100,9 @@
               {%- elif sorted_by.direction == "desc" %}{{ icon("arrow-down", "size-3.5") }}
               {%- else %}{{ icon("chevrons-up-down", "size-3.5 opacity-50") }}{% endif %}
             </button>
-            <div x-show="open" x-cloak role="menu"
+            <template x-teleport="body">
+            <div x-ref="panel" x-show="open" x-cloak role="menu"
+                 x-init="window.htmx && htmx.process($el)" @keydown.escape="open = false"
                  x-anchor.bottom-start.offset.6="$refs.sort{{ loop.index }}"
                  x-transition:enter="transition ease-out duration-150"
                  x-transition:enter-start="opacity-0 scale-95"
@@ -119,6 +121,7 @@
                 {{ icon("arrow-down", "size-4 shrink-0 text-muted-foreground") }}<span class="truncate">{{ _("Desc") }}</span>
               </a>
             </div>
+            </template>
           </div>
           {% endif %}
         </th>
@@ -158,14 +161,16 @@
         {% endfor %}
         <td class="{{ ui('table', 'cell') }} text-right">
           {% if permissions.can_view or permissions.can_update or permissions.can_delete %}
-          <div class="relative inline-flex" x-data="{ open: false }" @keydown.escape="open = false" @click.outside="open = false">
+          <div class="relative inline-flex" x-data="{ open: false }" @keydown.escape="open = false" @click.outside="$refs.panel.contains($event.target) || (open = false)">
             <button type="button" x-ref="trigger" @click="open = !open"
                     :aria-expanded="open ? 'true' : 'false'" aria-haspopup="menu" aria-label="{{ _('Open menu') }}"
                     :class="open ? 'bg-accent text-accent-foreground' : ''"
                     class="{{ ui('button', 'ghost-muted', 'size-icon-sm') }}">
               {{ icon("dots-vertical", "w-4 h-4") }}
             </button>
-            <div x-show="open" x-cloak role="menu"
+            <template x-teleport="body">
+            <div x-ref="panel" x-show="open" x-cloak role="menu"
+                 x-init="window.htmx && htmx.process($el)" @keydown.escape="open = false"
                  x-anchor.bottom-end.offset.6="$refs.trigger"
                  x-transition:enter="transition ease-out duration-150"
                  x-transition:enter-start="opacity-0 scale-95"
@@ -207,6 +212,7 @@
               {% endif %}
               {% endif %}
             </div>
+            </template>
           </div>
           {% endif %}
         </td>

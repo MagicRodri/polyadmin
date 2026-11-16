@@ -735,7 +735,7 @@ UI_REGISTRY: dict[str, dict[str, object]] = {
             # the bar reads Delete-left / everything-else-right when a
             # Delete is present and simply right-aligns when it isn't
             # (create, and detail once Delete moved to the edit page).
-            "actions-primary": "flex flex-col gap-2 sm:ml-auto sm:flex-row",
+            "actions-primary": "flex min-w-0 flex-col gap-2 sm:ml-auto sm:flex-row sm:flex-wrap sm:justify-end",
         },
     },
 }

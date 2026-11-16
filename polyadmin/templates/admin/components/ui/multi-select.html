@@ -36,7 +36,7 @@
    open with no selection. #}
 <div class="{{ ui('combobox') }}" x-data="adminMultiSelect()" x-init="$nextTick(() => hydrate())"
      x-id="['ms-option', 'ms-listbox']"
-     @keydown.escape="closeToTrigger()" @click.outside="close()">
+     @keydown.escape="closeToTrigger()" @click.outside="$refs.popover.contains($event.target) || close()">
   {# Real inputs rather than one comma-joined value: the server already
      speaks "repeated field name", and joining would mean inventing a
      separator some primary key eventually contains. #}
@@ -74,7 +74,7 @@
   {# Portalled to <body>, as Radix does -- see the relation combobox in
      ui/field.html for why. #}
   <template x-teleport="body">
-  <div x-show="open" x-cloak
+  <div x-ref="popover" x-show="open" x-cloak
        x-anchor.bottom-start.offset.4="$refs.trigger"
        {# A cell trigger is too narrow to size the popover by, so there it
           only sets a floor and the options decide the width. On a form the
