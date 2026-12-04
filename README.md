@@ -64,7 +64,7 @@ See [`docs/components.md`](docs/components.md).
 The latest beta release is available on PyPI:
 
 ```bash
-pip install "polyadmin[fastapi]==0.1.0b9"
+pip install "polyadmin[fastapi]==0.1.0b10"
 ```
 
 For the latest unreleased code, install from Git:

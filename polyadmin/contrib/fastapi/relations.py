@@ -7,9 +7,14 @@ from polyadmin.core._async import maybe_await
 from polyadmin.core.admin import Admin
 from polyadmin.core.authorization import resource_permission
 from polyadmin.core.field import Field
-from polyadmin.core.filter import FILTER_KIND_RELATION
+from polyadmin.core.filter import (
+    FILTER_KIND_RELATION,
+    FILTER_KIND_VALUES,
+    RelatedOnlyFilter,
+    distinct_choice_values,
+)
 from polyadmin.core.model_admin import ModelAdmin
-from polyadmin.core.query import ListRequest, alist_objects
+from polyadmin.core.query import ListRequest, afilter_values, alist_objects
 from polyadmin.core.relation import Relation
 
 
@@ -133,7 +138,7 @@ async def relation_filter_choices(
     return choices
 
 
-async def relation_filter_choices_for(
+async def sourced_filter_choices_for(
     admin: Admin,
     principal: Any,
     model_admin: ModelAdmin,
@@ -143,12 +148,26 @@ async def relation_filter_choices_for(
     filters = filters or {}
     sourced: dict[str, dict[str, Any] | None] = {}
     for filt in model_admin.filters:
+        if filt.control_kind == FILTER_KIND_VALUES:
+            values = distinct_choice_values(await afilter_values(model_admin, filt))
+            sourced[filt.name] = {
+                "choices": [{"value": value, "label": value} for value in values],
+                "combobox": None,
+            }
+            continue
         if filt.control_kind != FILTER_KIND_RELATION:
             continue
         try:
             field = model_admin.get_field(filt.name)
         except KeyError:
             sourced[filt.name] = None
+            continue
+        if isinstance(filt, RelatedOnlyFilter):
+            choices = await relation_filter_choices(admin, principal, model_admin, field)
+            if choices is not None:
+                referenced = {str(value) for value in await afilter_values(model_admin, filt)}
+                choices = [choice for choice in choices if choice["value"] in referenced]
+            sourced[filt.name] = None if choices is None else {"choices": choices, "combobox": None}
             continue
         if filt.name in model_admin.autocomplete_fields:
             if not relation_filter_target_is_viewable(admin, principal, model_admin, field):

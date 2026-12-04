@@ -8,7 +8,13 @@ from polyadmin import BooleanField, Download, EmailField, EnumField, ModelAdmin
 from polyadmin.core.action import action
 from polyadmin.core.auth import Principal
 from polyadmin.core.field import ForeignKeyField, ManyToManyField
-from polyadmin.core.filter import BooleanFilter, EmptyFilter, Filter, RelationFilter
+from polyadmin.core.filter import (
+    AllValuesFilter,
+    BooleanFilter,
+    EmptyFilter,
+    RelationFilter,
+    SimpleListFilter,
+)
 from polyadmin.core.model_admin import Fieldset
 from polyadmin.core.relation import Relation
 
@@ -20,17 +26,15 @@ ROLES_RELATION = Relation(
 )
 
 
-class PlanFilter(Filter):
-    def choices_with_labels(self):
-        return [("", "All"), ("paid", "Paid"), ("free", "Free")]
+class BillingFilter(SimpleListFilter):
+    name = "billing"
+    label = "Billing"
 
-    def apply(self, objects, raw_value, model_admin):
-        if not raw_value:
-            return objects
-        field = model_admin.get_field("plan")
-        return [
-            obj for obj in objects if (field.get_value(obj) != "Free") == (raw_value == "paid")
-        ]
+    def lookups(self):
+        return [("paid", "Paid"), ("free", "Free")]
+
+    def filter(self, objects, value, model_admin):
+        return [obj for obj in objects if (obj.plan != "Free") == (value == "paid")]
 
 
 class UserAdmin(ModelAdmin):
@@ -55,7 +59,8 @@ class UserAdmin(ModelAdmin):
         RelationFilter("organization"),
         RelationFilter("roles"),
         EmptyFilter("organization"),
-        PlanFilter("plan"),
+        AllValuesFilter("plan"),
+        BillingFilter(),
     ]
     autocomplete_fields = ["organization"]
     def _set_active(self, objects: Sequence[User], active: bool) -> str:

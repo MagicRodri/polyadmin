@@ -4,7 +4,7 @@ from sql_models import Client, Project
 
 from polyadmin.contrib.sqlalchemy import SQLAlchemyModelAdmin
 from polyadmin.core.field import EnumField, ForeignKeyField
-from polyadmin.core.filter import BooleanFilter, ChoiceFilter, DateFilter, RelationFilter
+from polyadmin.core.filter import BooleanFilter, ChoiceFilter, DateFilter, RelatedOnlyFilter
 from polyadmin.core.relation import Relation
 
 STATUSES = [("planned", "Planned"), ("active", "Active"), ("done", "Done")]
@@ -28,7 +28,7 @@ class ProjectAdmin(SQLAlchemyModelAdmin):
     filters = (
         ChoiceFilter("status", choices=STATUSES),
         BooleanFilter("active"),
-        RelationFilter("client"),
+        RelatedOnlyFilter("client"),
         DateFilter("due"),
     )
     default_filters = {"active": True}

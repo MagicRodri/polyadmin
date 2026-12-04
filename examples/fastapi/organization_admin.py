@@ -12,7 +12,7 @@ from polyadmin import (
     ModelAdmin,
     StringField,
 )
-from polyadmin.core.filter import DateFilter
+from polyadmin.core.filter import DateFilter, NumericRangeFilter
 from polyadmin.core.inline import TabularInline
 
 
@@ -46,7 +46,7 @@ class OrganizationAdmin(ModelAdmin):
     ]
     inlines = [TabularInline("users", "organization")]
 
-    filters = [DateFilter("founded")]
+    filters = [DateFilter("founded"), NumericRangeFilter("balance")]
     save_as = True
     list_display_links = ["name"]
 

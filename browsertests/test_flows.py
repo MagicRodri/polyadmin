@@ -357,11 +357,36 @@ def test_filtering_by_a_custom_date_range(admin_page):
     admin_page.click("button:has-text('Filters')")
     panel = admin_page.locator('[role="dialog"][aria-label="Filters"]')
 
-    panel.locator('input[name="_range_from"]').fill("2010-01-01")
-    panel.locator('input[name="_range_to"]').fill("2030-01-01")
+    panel.locator('input[type="date"][name="_range_from"]').fill("2010-01-01")
+    panel.locator('input[type="date"][name="_range_to"]').fill("2030-01-01")
     panel.locator('button[type="submit"]').first.click()
 
     expect(admin_page).to_have_url(re.compile(r"search=Acme"))
+    expect(admin_page.locator("table tbody tr").first).to_be_visible()
+
+
+def test_filtering_by_a_numeric_range(admin_page):
+    admin_page.goto(f"{ADMIN_URL}/organizations")
+    admin_page.click("button:has-text('Filters')")
+    panel = admin_page.locator('[role="dialog"][aria-label="Filters"]')
+
+    panel.locator('input[type="number"][name="_range_from"]').fill("1822")
+    panel.locator('input[type="number"][name="_range_to"]').fill("1822")
+    panel.locator('form:has(input[type="number"]) button[type="submit"]').click()
+
+    expect(admin_page).to_have_url(re.compile(r"_range_for=balance.*_range_from=1822"))
+    rows = admin_page.locator("table tbody tr")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("Org 06")
+
+
+def test_filtering_by_a_value_present_in_the_data(admin_page):
+    admin_page.goto(f"{ADMIN_URL}/users")
+    admin_page.click("button:has-text('Filters')")
+    panel = admin_page.locator('[role="dialog"][aria-label="Filters"]')
+    panel.locator('a[href*="plan"][href$="=Pro"]').first.click()
+
+    expect(admin_page).to_have_url(re.compile(r"plan(%5D|\])=Pro"))
     expect(admin_page.locator("table tbody tr").first).to_be_visible()
 
 

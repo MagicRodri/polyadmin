@@ -1,26 +1,37 @@
+import asyncio
 from datetime import date, datetime
+from decimal import Decimal
 
 import pytest
 
-from polyadmin.core.field import ForeignKeyField, ManyToManyField, StringField
+from polyadmin.core.field import DecimalField, ForeignKeyField, ManyToManyField, StringField
 from polyadmin.core.filter import (
     DATE_FILTER_PAST_7_DAYS,
     DATE_FILTER_TODAY,
     EMPTY_FILTER_EMPTY,
     EMPTY_FILTER_NOT_EMPTY,
     FILTER_KIND_DATE_RANGE,
+    FILTER_KIND_NUMBER_RANGE,
     FILTER_KIND_RELATION,
+    FILTER_KIND_VALUES,
+    AllValuesFilter,
     BooleanFilter,
     ChoiceFilter,
     DateFilter,
     EmptyFilter,
+    NumericRangeFilter,
+    RelatedOnlyFilter,
     RelationFilter,
+    SimpleListFilter,
     date_filter_range,
     date_filter_range_values,
+    distinct_choice_values,
     is_empty_value,
+    numeric_filter_range,
+    numeric_filter_range_values,
 )
 from polyadmin.core.model_admin import ModelAdmin
-from polyadmin.core.query import fold_range_params
+from polyadmin.core.query import afilter_values, fold_range_params
 from polyadmin.core.relation import MANY, ONE, Relation
 from tests.core.test_model_admin import InMemoryUserAdmin, User
 
@@ -263,3 +274,130 @@ def test_choice_filter_bare_values_are_their_own_labels():
 def test_choice_filter_accepts_list_pairs():
     filt = ChoiceFilter("status", choices=[[1, "Активен"], ("2", "Приостановлен")])
     assert filt.choices_with_labels()[1:] == [("1", "Активен"), ("2", "Приостановлен")]
+
+
+class Account:
+    def __init__(self, id, plan=None, balance=None):
+        self.id = id
+        self.plan = plan
+        self.balance = balance
+
+
+class AccountAdmin(ModelAdmin):
+    model = Account
+    list_display = ["id", "plan", "balance"]
+    fields = [StringField("plan"), DecimalField("balance")]
+
+    def __init__(self, rows=()):
+        super().__init__()
+        self.rows = list(rows)
+
+    def get_queryset(self):
+        return self.rows
+
+
+def test_distinct_choice_values_sorts_numbers_numerically():
+    assert distinct_choice_values([10, 2, None, 2, ""]) == ["2", "10"]
+    assert distinct_choice_values(["Pro", "Free", "Pro"]) == ["Free", "Pro"]
+
+
+def test_all_values_filter_matches_the_string_form():
+    free, pro = Account(1, plan="Free"), Account(2, plan="Pro")
+    admin = AccountAdmin([free, pro])
+    filt = AllValuesFilter("plan")
+
+    assert filt.control_kind == FILTER_KIND_VALUES
+    assert filt.choices_with_labels() == [("", "All")]
+    assert filt.apply([free, pro], "Pro", admin) == [pro]
+    assert filt.apply([free, pro], "", admin) == [free, pro]
+
+
+def test_related_only_filter_narrows_like_a_relation_filter():
+    admin = RowAdmin()
+    kept = Row(1, org=Target(7, "Acme"))
+    filt = RelatedOnlyFilter("org")
+
+    assert filt.control_kind == FILTER_KIND_RELATION
+    assert filt.apply([kept, Row(2)], "7", admin) == [kept]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("10:", (10.0, None)),
+        (":5.5", (None, 5.5)),
+        ("-3:4", (-3.0, 4.0)),
+        ("a:1", None),
+        ("5:1", None),
+        (":", None),
+        ("7", None),
+        ("inf:", None),
+    ],
+)
+def test_numeric_filter_range_parses_open_ends(raw, expected):
+    assert numeric_filter_range(raw) == expected
+
+
+def test_numeric_filter_range_values_keeps_both_halves():
+    assert numeric_filter_range_values(":50") == ("", "50")
+    assert numeric_filter_range_values("50") is None
+
+
+def test_numeric_range_filter_is_inclusive_and_skips_bools_and_blanks():
+    rows = [Account(i, balance=value) for i, value in enumerate([1, 5, Decimal(10), None, True])]
+    admin = AccountAdmin(rows)
+    filt = NumericRangeFilter("balance")
+
+    assert filt.control_kind == FILTER_KIND_NUMBER_RANGE
+    assert filt.choices_with_labels() == [("", "All")]
+    assert filt.apply(rows, "5:10", admin) == rows[1:3]
+    assert filt.apply(rows, "2:", admin) == rows[1:3]
+    assert filt.apply(rows, "x:", admin) == rows
+    assert filt.apply(rows, "", admin) == rows
+
+
+class PaidFilter(SimpleListFilter):
+    name = "plan"
+    label = "Billing"
+
+    def lookups(self):
+        return [("paid", "Paid"), ("free", "Free")]
+
+    def filter(self, objects, value, model_admin):
+        return [obj for obj in objects if (obj.plan != "Free") == (value == "paid")]
+
+
+def test_simple_list_filter_offers_its_lookups_and_ignores_unknown_values():
+    free, pro = Account(1, plan="Free"), Account(2, plan="Pro")
+    admin = AccountAdmin([free, pro])
+    filt = PaidFilter()
+
+    assert (filt.name, filt.label) == ("plan", "Billing")
+    assert filt.choices_with_labels() == [("", "All"), ("paid", "Paid"), ("free", "Free")]
+    assert filt.apply([free, pro], "paid", admin) == [pro]
+    assert filt.apply([free, pro], "bogus", admin) == [free, pro]
+    assert filt.apply([free, pro], "", admin) == [free, pro]
+    assert PaidFilter("tier", label="Tier").name == "tier"
+
+
+def test_filter_values_reads_plain_values_and_related_pks():
+    class TeamRowAdmin(RowAdmin):
+        def get_queryset(self):
+            return [
+                Row(1, teams=[Target(9, "Platform")]),
+                Row(2, teams=[Target(9, "Platform"), Target(10, "Security")]),
+            ]
+
+    values = asyncio.run(afilter_values(TeamRowAdmin(), RelatedOnlyFilter("teams")))
+    assert sorted(values, key=str) == ["10", "9", "9"]
+
+    plans = asyncio.run(afilter_values(AccountAdmin([Account(1, plan="Pro")]), AllValuesFilter("plan")))
+    assert plans == ["Pro"]
+
+
+def test_filter_values_prefers_the_admin_hook():
+    class HookedAdmin(AccountAdmin):
+        async def filter_values(self, name):
+            return [name]
+
+    assert asyncio.run(afilter_values(HookedAdmin(), AllValuesFilter("plan"))) == ["plan"]

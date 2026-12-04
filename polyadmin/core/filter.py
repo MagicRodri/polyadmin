@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import math
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any, ClassVar
 
 from polyadmin.core.relation import MANY
@@ -67,6 +69,8 @@ class ChoiceFilter(Filter):
 
 FILTER_KIND_RELATION = "relation"
 FILTER_KIND_DATE_RANGE = "daterange"
+FILTER_KIND_VALUES = "values"
+FILTER_KIND_NUMBER_RANGE = "numberrange"
 
 EMPTY_FILTER_EMPTY = "empty"
 EMPTY_FILTER_NOT_EMPTY = "notempty"
@@ -241,3 +245,111 @@ class RelationFilter(Filter):
             elif any(self._pk(member) == raw_value for member in related):
                 kept.append(obj)
         return kept
+
+
+class RelatedOnlyFilter(RelationFilter):
+    pass
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, int | float | Decimal) and not isinstance(value, bool)
+
+
+def distinct_choice_values(values: Iterable[Any]) -> list[str]:
+    present: dict[str, Any] = {}
+    for value in values:
+        if not is_empty_value(value):
+            present.setdefault(str(value), value)
+    # Numbers by magnitude, or "10" would sort before "9".
+    if all(_is_number(value) for value in present.values()):
+        return [text for text, _ in sorted(present.items(), key=lambda item: item[1])]
+    return sorted(present)
+
+
+class AllValuesFilter(Filter):
+    control_kind: ClassVar[str] = FILTER_KIND_VALUES
+
+    def choices_with_labels(self) -> list[tuple[str, str]]:
+        return [("", N_("All"))]
+
+    def apply(self, objects, raw_value, model_admin):
+        if not raw_value:
+            return objects
+        try:
+            field = model_admin.get_field(self.name)
+        except KeyError:
+            return objects
+        return [obj for obj in objects if str(field.get_value(obj)) == raw_value]
+
+
+def numeric_filter_range_values(raw_value: str) -> tuple[str, str] | None:
+    low_text, separator, high_text = raw_value.partition(":")
+    if not separator:
+        return None
+    return low_text, high_text
+
+
+def numeric_filter_range(raw_value: str) -> tuple[float | None, float | None] | None:
+    halves = numeric_filter_range_values(raw_value)
+    if halves is None or halves == ("", ""):
+        return None
+    try:
+        low, high = (float(text) if text else None for text in halves)
+    except ValueError:
+        return None
+    if any(bound is not None and not math.isfinite(bound) for bound in (low, high)):
+        return None
+    if low is not None and high is not None and high < low:
+        return None
+    return low, high
+
+
+class NumericRangeFilter(Filter):
+    control_kind: ClassVar[str] = FILTER_KIND_NUMBER_RANGE
+
+    def choices_with_labels(self) -> list[tuple[str, str]]:
+        return [("", N_("All"))]
+
+    def apply(self, objects, raw_value, model_admin):
+        bounds = numeric_filter_range(raw_value)
+        if bounds is None:
+            return objects
+        low, high = bounds
+        try:
+            field = model_admin.get_field(self.name)
+        except KeyError:
+            return objects
+        kept = []
+        for obj in objects:
+            value = field.get_value(obj)
+            if not _is_number(value):
+                continue
+            if (low is None or value >= low) and (high is None or value <= high):
+                kept.append(obj)
+        return kept
+
+
+class SimpleListFilter(Filter):
+    name: ClassVar[str] = ""
+    label: ClassVar[str | None] = None
+
+    def __init__(self, name: str | None = None, *, label: str | None = None):
+        super().__init__(name or type(self).name, label=label or type(self).label)
+
+    def lookups(self) -> Sequence[tuple[str, str]]:
+        raise NotImplementedError
+
+    def filter(self, objects: list[Any], value: str, model_admin: Any) -> list[Any]:
+        raise NotImplementedError
+
+    def knows(self, raw_value: str) -> bool:
+        return any(value == raw_value for value, _ in self.lookups())
+
+    def choices_with_labels(self) -> list[tuple[str, str]]:
+        return [("", N_("All")), *self.lookups()]
+
+    def apply(self, objects, raw_value, model_admin):
+        # A hand-typed value outside the lookups must not reach host code.
+        if not raw_value or not self.knows(raw_value):
+            return objects
+        return self.filter(objects, raw_value, model_admin)

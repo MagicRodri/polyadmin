@@ -33,8 +33,10 @@ The factory can also be passed per instance: `BookAdmin(session_factory=sessions
   literally.
 - `default_filters` apply until the user picks that filter, including "All"; each key must name a
   column, checked when the admin is constructed.
-- Supported filters: `BooleanFilter`, `ChoiceFilter`, `EmptyFilter`, `DateFilter`, `RelationFilter`.
-  Any other filter raises `TypeError` when the admin is constructed.
+- Supported filters: `BooleanFilter`, `ChoiceFilter`, `EmptyFilter`, `DateFilter`, `RelationFilter`,
+  `RelatedOnlyFilter`, `AllValuesFilter`, `NumericRangeFilter`, and any filter with a
+  `clause(model_admin, value)` method, such as a `SimpleListFilter`. The admin answers `filter_values`
+  with `SELECT DISTINCT`. Any other filter raises `TypeError` when the admin is constructed.
 - Fields you don't declare are derived from the column type; a non-nullable column with no default
   is required.
 - A relation field (`ForeignKeyField`/`OneToOneField`) writes the relationship's local FK column.

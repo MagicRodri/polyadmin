@@ -15,8 +15,11 @@ from polyadmin.core.delete import (
 )
 from polyadmin.core.filter import (
     FILTER_KIND_DATE_RANGE,
+    FILTER_KIND_NUMBER_RANGE,
     FILTER_KIND_RELATION,
+    FILTER_KIND_VALUES,
     date_filter_range_values,
+    numeric_filter_range_values,
 )
 from polyadmin.core.model_admin import ModelAdmin
 from polyadmin.core.pagination import Page
@@ -122,7 +125,7 @@ def _filter_controls(
 
         sourced: list[dict[str, str]] = []
         combobox = None
-        if filt.control_kind == FILTER_KIND_RELATION:
+        if filt.control_kind in (FILTER_KIND_RELATION, FILTER_KIND_VALUES):
             from_target = relation_choices.get(filt.name)
             if from_target is None:
                 continue
@@ -152,6 +155,10 @@ def _filter_controls(
         range_from, range_to = "", ""
         if filt.control_kind == FILTER_KIND_DATE_RANGE:
             values = date_filter_range_values(current)
+            if values is not None:
+                range_from, range_to = values
+        elif filt.control_kind == FILTER_KIND_NUMBER_RANGE:
+            values = numeric_filter_range_values(current)
             if values is not None:
                 range_from, range_to = values
         controls.append(

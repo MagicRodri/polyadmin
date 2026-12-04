@@ -40,7 +40,7 @@ from polyadmin.contrib.fastapi.locale import acached_principal
 from polyadmin.contrib.fastapi.relations import (
     compute_relation_options,
     compute_relation_permissions,
-    relation_filter_choices_for,
+    sourced_filter_choices_for,
 )
 from polyadmin.contrib.fastapi.responses import (
     clear_flash,
@@ -187,8 +187,8 @@ def build_list_handler(admin: Admin, model_admin: ModelAdmin, renderer: Renderer
         list_request = apply_defaults(model_admin, _parse_list_request(request.query_params, model_admin))
         objects, total = await alist_objects(model_admin, list_request)
         page = page_of(objects, total, list_request)
-        # A relation filter cannot source its own choices, so the adapter resolves them.
-        filter_choices = await relation_filter_choices_for(
+        # Relation and values filters cannot source their own choices, so the adapter resolves them.
+        filter_choices = await sourced_filter_choices_for(
             admin, principal, model_admin, list_request.filters, base_path
         )
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import enum
 from collections.abc import Callable, Mapping
 from typing import Any, ClassVar
 
@@ -9,11 +10,11 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from polyadmin.contrib.sqlalchemy.columns import coerce, derive_field
+from polyadmin.contrib.sqlalchemy.filters import check_translatable, filter_clause
 from polyadmin.core.field import Field
 from polyadmin.core.model_admin import ModelAdmin, RecordFormError
 from polyadmin.core.query import ListRequest
-from polyadmin.contrib.sqlalchemy.columns import coerce, derive_field
-from polyadmin.contrib.sqlalchemy.filters import check_translatable, filter_clause
 
 
 async def _execute(session: Any, statement: Any) -> Any:
@@ -32,7 +33,11 @@ class SQLAlchemyModelAdmin(ModelAdmin):
     default_filters: ClassVar[Mapping[str, Any]] = {}
 
     def __init__(self, session_factory: Callable[[], Any] | None = None) -> None:
-        factory = session_factory if session_factory is not None else type(self).session_factory
+        factory = (
+            session_factory
+            if session_factory is not None
+            else type(self).session_factory
+        )
         if factory is None:
             raise TypeError(f"{type(self).__name__} needs a session_factory.")
         self._session_factory = factory
@@ -42,13 +47,20 @@ class SQLAlchemyModelAdmin(ModelAdmin):
             check_translatable(self, filt)
         for name in self.default_filters:
             if self.column(name) is None:
-                raise TypeError(f"{type(self).__name__}.default_filters names no column {name!r}")
+                raise TypeError(
+                    f"{type(self).__name__}.default_filters names no column {name!r}"
+                )
 
     def _build_fields(self) -> dict[str, Field]:
         fields = super()._build_fields()
         declared = {field.name for field in self.fields}
         mapper = sa_inspect(self.model)
-        names = [*self.list_display, *self.get_form_fields(), *self.search_fields, *(self.detail_fields or ())]
+        names = [
+            *self.list_display,
+            *self.get_form_fields(),
+            *self.search_fields,
+            *(self.detail_fields or ()),
+        ]
         for name in names:
             if name in declared or name not in mapper.column_attrs:
                 continue
@@ -69,15 +81,30 @@ class SQLAlchemyModelAdmin(ModelAdmin):
         return self._mapper.relationships.get(name)
 
     def _eager_options(self) -> list[Any]:
-        names = {*self.list_display, *self.get_form_fields(), *(self.detail_fields or ())}
-        return [selectinload(getattr(self.model, name)) for name in sorted(names) if self.relationship(name) is not None]
+        names = {
+            *self.list_display,
+            *self.get_form_fields(),
+            *(self.detail_fields or ()),
+        }
+        return [
+            selectinload(getattr(self.model, name))
+            for name in sorted(names)
+            if self.relationship(name) is not None
+        ]
 
     def _where(self, list_request: ListRequest) -> list[Any]:
         clauses: list[Any] = []
         if list_request.search and self.search_fields:
             pattern = f"%{_escape_like(list_request.search)}%"
             clauses.append(
-                or_(*(cast(getattr(self.model, name), String).ilike(pattern, escape="\\") for name in self.search_fields))
+                or_(
+                    *(
+                        cast(getattr(self.model, name), String).ilike(
+                            pattern, escape="\\"
+                        )
+                        for name in self.search_fields
+                    )
+                )
             )
         for name, value in self.default_filters.items():
             if name not in list_request.filters:
@@ -97,8 +124,34 @@ class SQLAlchemyModelAdmin(ModelAdmin):
             name = ordering.lstrip("-")
             if self.column(name) is not None:
                 attr = getattr(self.model, name)
-                return [attr.desc() if ordering.startswith("-") else attr.asc(), pk.asc()]
+                return [
+                    attr.desc() if ordering.startswith("-") else attr.asc(),
+                    pk.asc(),
+                ]
         return [pk.asc()]
+
+    async def filter_values(self, name: str) -> list[Any]:
+        rel = self.relationship(name)
+        if rel is not None and rel.uselist:
+            target_pk = rel.mapper.primary_key[0]
+            stmt = (
+                select(target_pk)
+                .select_from(self.model)
+                .join(getattr(self.model, name))
+                .distinct()
+            )
+        else:
+            column = self.column(name)
+            if column is None and rel is not None:
+                column = next(iter(rel.local_columns))
+            if column is None:
+                return []
+            stmt = select(column).where(column.is_not(None)).distinct()
+        async with self._session_factory() as session:
+            values = (await _execute(session, stmt)).scalars().all()
+        return [
+            value.value if isinstance(value, enum.Enum) else value for value in values
+        ]
 
     async def list_page(self, list_request: ListRequest) -> tuple[list[Any], int]:
         where = self._where(list_request)
@@ -123,7 +176,9 @@ class SQLAlchemyModelAdmin(ModelAdmin):
         return coerce(self._pk_column(), pk)
 
     async def _load(self, session: Any, pk: Any) -> Any:
-        return await session.get(self.model, pk, options=self._eager_options(), populate_existing=True)
+        return await session.get(
+            self.model, pk, options=self._eager_options(), populate_existing=True
+        )
 
     async def get_object(self, pk: Any) -> Any:
         try:
@@ -144,7 +199,9 @@ class SQLAlchemyModelAdmin(ModelAdmin):
             rel = self.relationship(name)
             if rel is not None:
                 if rel.uselist:
-                    raise TypeError(f"{type(self).__name__}: many-to-many field {name!r} is not writable")
+                    raise TypeError(
+                        f"{type(self).__name__}: many-to-many field {name!r} is not writable"
+                    )
                 column = next(iter(rel.local_columns))
             else:
                 column = self.column(name)

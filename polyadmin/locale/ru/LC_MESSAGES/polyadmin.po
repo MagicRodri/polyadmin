@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PolyAdmin 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/MagicRodri/polyadmin/issues\n"
-"POT-Creation-Date: 2026-09-29 22:31+0500\n"
+"POT-Creation-Date: 2026-12-04 17:52+0500\n"
 "PO-Revision-Date: 2026-09-14 22:04+0500\n"
 "Last-Translator: Draft, awaiting native review\n"
 "Language: ru\n"
@@ -249,6 +249,12 @@ msgstr "Светлая тема"
 
 msgid "Loading…"
 msgstr "Загрузка…"
+
+msgid "Max"
+msgstr "Макс."
+
+msgid "Min"
+msgstr "Мин."
 
 msgid "New"
 msgstr "Новый"

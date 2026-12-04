@@ -5,6 +5,8 @@ from typing import Any, Protocol
 from urllib.parse import quote
 
 from polyadmin.core._async import maybe_await
+from polyadmin.core.filter import RelationFilter
+from polyadmin.core.relation import MANY
 
 DEFAULT_PAGE_SIZE = 25
 
@@ -131,6 +133,29 @@ async def alist_objects(model_admin: Any, list_request: ListRequest) -> tuple[li
     offset = min(offset, total)
     end = total if limit == 0 else min(offset + limit, total)
     return objects[offset:end], total
+
+
+async def afilter_values(model_admin: Any, filt: Any) -> list[Any]:
+    if hasattr(model_admin, "filter_values"):
+        return list(await maybe_await(model_admin.filter_values(filt.name)))
+    objects, _ = await alist_objects(model_admin, ListRequest(unlimited=True))
+    try:
+        field = model_admin.get_field(filt.name)
+    except KeyError:
+        return []
+    relation = getattr(field, "relation", None)
+    if relation is None:
+        return [field.get_value(obj) for obj in objects]
+    resolve_pk = filt._pk if isinstance(filt, RelationFilter) else RelationFilter(filt.name)._pk
+    values = []
+    for obj in objects:
+        related = relation.get_value(obj)
+        if related is None:
+            continue
+        many = relation.cardinality == MANY or isinstance(related, list | tuple | set)
+        for member in related if many else [related]:
+            values.append(resolve_pk(member))
+    return values
 
 
 LIST_TOKEN_FIELD = "_list"

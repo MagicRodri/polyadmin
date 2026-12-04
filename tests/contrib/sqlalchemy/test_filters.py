@@ -3,7 +3,13 @@ from datetime import date, timedelta
 
 import pytest
 
-from polyadmin.core.filter import Filter
+from polyadmin.core.filter import (
+    AllValuesFilter,
+    Filter,
+    NumericRangeFilter,
+    RelatedOnlyFilter,
+    SimpleListFilter,
+)
 from polyadmin.core.query import ListRequest
 from tests.contrib.sqlalchemy.models import Author, AuthorAdmin, Book, BookAdmin, Kind, make_session_factory, seed
 
@@ -72,3 +78,78 @@ def test_untranslatable_filter_fails_at_construction():
 
     with pytest.raises(TypeError, match="no SQL translation"):
         Broken(lambda: None)
+
+
+def _values(admin, name):
+    return asyncio.run(admin.filter_values(name))
+
+
+def test_filter_values_are_distinct_and_skip_null(factory):
+    seed(factory, Author(name="a", nickname="x"), Author(name="b", nickname="x"), Author(name="c"))
+    assert _values(AuthorAdmin(factory), "nickname") == ["x"]
+
+
+def test_filter_values_of_relationships_are_the_referenced_pks(factory):
+    tolstoy = Author(name="Tolstoy")
+    seed(factory, Author(name="Unused"), Book(title="War and Peace", author=tolstoy), Book(title="Anna", author=tolstoy), Book(title="Orphan"))
+    assert sorted(_values(BookAdmin(factory), "author")) == [2]
+    assert sorted(_values(AuthorAdmin(factory), "books")) == [1, 2]
+
+
+class NumbersAdmin(AuthorAdmin):
+    filters = (AllValuesFilter("nickname"), NumericRangeFilter("id"), RelatedOnlyFilter("books"))
+
+
+def test_all_values_filter_matches_the_value(factory):
+    seed(factory, Author(name="a", nickname="x"), Author(name="b", nickname="y"))
+    assert _names(NumbersAdmin(factory), nickname="y") == ["b"]
+
+
+def test_numeric_range_filter_is_inclusive_and_one_sided(factory):
+    seed(factory, *(Author(name=str(i)) for i in range(1, 6)))
+    admin = NumbersAdmin(factory)
+    assert _names(admin, id="2:4") == ["2", "3", "4"]
+    assert _names(admin, id="4:") == ["4", "5"]
+    assert _names(admin, id=":1.5") == ["1"]
+    assert _names(admin, id="nope:") == ["1", "2", "3", "4", "5"]
+
+
+class SimpleNickname(SimpleListFilter):
+    name = "nickname"
+
+    def lookups(self):
+        return [("set", "Set")]
+
+    def filter(self, objects, value, model_admin):
+        return [obj for obj in objects if obj.nickname]
+
+    def clause(self, model_admin, value):
+        return model_admin.model.nickname.is_not(None)
+
+
+def test_simple_list_filter_with_a_clause_filters_in_sql_and_ignores_unknown_values(factory):
+    class Admin(AuthorAdmin):
+        filters = (SimpleNickname(),)
+
+    seed(factory, Author(name="a", nickname="x"), Author(name="b"))
+    assert _names(Admin(factory), nickname="set") == ["a"]
+    assert _names(Admin(factory), nickname="bogus") == ["a", "b"]
+
+
+def test_simple_list_filter_without_a_clause_fails_at_construction():
+    class NoClause(SimpleListFilter):
+        name = "nickname"
+
+        def lookups(self):
+            return []
+
+    class Broken(AuthorAdmin):
+        filters = (NoClause(),)
+
+    with pytest.raises(TypeError, match="no SQL translation"):
+        Broken(lambda: None)
+
+
+def test_filter_values_of_an_enum_column_are_its_stored_values(factory):
+    seed(factory, Author(name="f", kind=Kind.FICTION))
+    assert _values(AuthorAdmin(factory), "kind") == ["fiction"]

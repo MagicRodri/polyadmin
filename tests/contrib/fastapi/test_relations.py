@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from polyadmin.core.admin import Admin
 from polyadmin.core.field import ForeignKeyField, ManyToManyField, StringField
-from polyadmin.core.filter import RelationFilter
+from polyadmin.core.filter import RelatedOnlyFilter, RelationFilter
 from polyadmin.core.model_admin import ModelAdmin
 from polyadmin.core.query import DEFAULT_EMPTY_VALUE
 from polyadmin.core.relation import Relation
@@ -415,3 +415,24 @@ def test_a_small_relation_filter_stays_a_link_list():
     assert "filter%5Borganization%5D=1" in page, (
         "a relation not in autocomplete_fields should render as links"
     )
+
+
+class RelatedOnlyUserAdmin(AutocompleteUserAdmin):
+    filters = [RelatedOnlyFilter("organization"), RelatedOnlyFilter("teams")]
+
+
+def test_a_related_only_filter_offers_only_referenced_targets():
+    org_admin = OrganizationAdmin()
+    user_admin = RelatedOnlyUserAdmin()
+    admin = Admin(model_admins=[user_admin, org_admin])
+    app = FastAPI()
+    app.include_router(create_router(admin, base_path="/admin"), prefix="/admin")
+    used = org_admin.create({"name": "Acme"})
+    org_admin.create({"name": "Unused"})
+    team = org_admin.create({"name": "Platform"})
+    user_admin._store[1] = User(1, "john@example.com", organization=used, teams=[team])
+
+    page = TestClient(app).get("/admin/users").text
+    assert "filter%5Borganization%5D=1" in page, "a referenced target is missing"
+    assert "filter%5Borganization%5D=2" not in page, "an unreferenced target was offered"
+    assert "filter%5Bteams%5D=3" in page and "filter%5Bteams%5D=2" not in page

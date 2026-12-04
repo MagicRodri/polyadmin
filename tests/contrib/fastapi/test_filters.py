@@ -4,12 +4,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from polyadmin.core.admin import Admin
-from polyadmin.core.field import DateField
+from polyadmin.core.field import DateField, DecimalField, StringField
 from polyadmin.core.filter import (
     EMPTY_FILTER_NOT_EMPTY,
+    AllValuesFilter,
     DateFilter,
     EmptyFilter,
     Filter,
+    NumericRangeFilter,
+    SimpleListFilter,
 )
 from polyadmin.core.query import RANGE_FOR_FIELD, RANGE_FROM_FIELD, RANGE_TO_FIELD
 from polyadmin.contrib.fastapi.router import create_router
@@ -131,3 +134,59 @@ def test_the_new_filters_narrow_the_export_too():
             assert want in csv, f"{name}: export dropped {want!r}\n{csv}"
         if not_want is not None:
             assert not_want not in csv, f"{name}: export kept {not_want!r}\n{csv}"
+
+
+class PlanUserAdmin(InMemoryUserAdmin):
+    list_display = ["id", "email", "plan", "balance"]
+    fields = [*InMemoryUserAdmin.fields, StringField("plan"), DecimalField("balance")]
+    filters = [AllValuesFilter("plan"), NumericRangeFilter("balance")]
+
+
+def _plan_admin(*rows):
+    user_admin = PlanUserAdmin()
+    for email, plan, balance in rows:
+        user = user_admin.create({"email": email})
+        user.plan, user.balance = plan, balance
+    return user_admin
+
+
+def test_an_all_values_filter_offers_the_values_present():
+    page = _client(_plan_admin(("a@example.com", "Pro", 1), ("b@example.com", None, 2))).get(
+        "/admin/users"
+    ).text
+    assert "filter%5Bplan%5D=Pro" in page, "the values filter does not offer a present value"
+    assert "filter%5Bplan%5D=None" not in page, "the values filter offered a blank"
+
+
+def test_a_numeric_range_submission_narrows_the_list_and_prefills_the_form():
+    client = _client(
+        _plan_admin(("poor@example.com", "Free", 100), ("rich@example.com", "Pro", 5000))
+    )
+    page = client.get(
+        "/admin/users",
+        params={RANGE_FOR_FIELD: "balance", RANGE_FROM_FIELD: "2000", RANGE_TO_FIELD: ""},
+    ).text
+    assert "rich@example.com" in page and "poor@example.com" not in page
+    assert 'type="number"' in page, "no number inputs in the range form"
+    assert 'value="2000"' in page, "the min bound was not prefilled"
+
+
+class BillingFilter(SimpleListFilter):
+    name = "plan"
+    label = "Billing"
+
+    def lookups(self):
+        return [("paid", "Paid"), ("free", "Free")]
+
+    def filter(self, objects, value, model_admin):
+        return [obj for obj in objects if (obj.plan != "Free") == (value == "paid")]
+
+
+def test_a_simple_list_filter_renders_its_lookups_and_narrows():
+    user_admin = _plan_admin(("poor@example.com", "Free", 1), ("rich@example.com", "Pro", 2))
+    user_admin.filters = [BillingFilter()]
+    client = _client(user_admin)
+
+    assert "filter%5Bplan%5D=paid" in client.get("/admin/users").text
+    page = client.get("/admin/users", params={"filter[plan]": "paid"}).text
+    assert "rich@example.com" in page and "poor@example.com" not in page

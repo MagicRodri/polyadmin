@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.0b10] — 2026-12-04
+
+### Added
+
+- `AllValuesFilter` offers one choice per distinct value a field holds.
+- `RelatedOnlyFilter` narrows like `RelationFilter`, offering only the
+  targets some row references.
+- `NumericRangeFilter` filters between an optional minimum and maximum,
+  inclusive, through Min and Max inputs that work with scripting off.
+- `SimpleListFilter` declares a filter from a name, a label, `lookups()`
+  and `filter()`; a `clause(model_admin, value)` method makes it usable on
+  a SQLAlchemy admin.
+- `ModelAdmin.filter_values(name)` is the hook the values and related-only
+  filters read their choices from; the SQLAlchemy admin answers it with
+  `SELECT DISTINCT`.
+
+### Changed
+
+- `polyadmin.contrib.fastapi.relations.relation_filter_choices_for` is now
+  `sourced_filter_choices_for`, as it also sources the values filter.
+
 ## [0.1.0b9] — 2026-11-16
 
 ### Fixed

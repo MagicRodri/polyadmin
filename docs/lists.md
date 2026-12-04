@@ -195,12 +195,82 @@ the target declares its own, pass `related_pk` to match:
 RelationFilter("organization", related_pk=lambda related: related.code)
 ```
 
+Where most targets are never referenced, offer only the ones that are:
+
+```python
+class ProjectAdmin(ModelAdmin):
+    filters = [RelatedOnlyFilter("client")]
+```
+
+`RelatedOnlyFilter` narrows exactly like `RelationFilter`, but its links
+cover only the targets at least one row points at. It always renders as
+a list of links, even for a relation in `autocomplete_fields`: the point
+of it is a list short enough to read.
+
+## Filtering by the values present
+
+```python
+class UserAdmin(ModelAdmin):
+    filters = [AllValuesFilter("plan")]
+```
+
+`AllValuesFilter` offers one link per distinct value the field holds,
+skipping blanks. Numbers sort by magnitude, everything else as text. The
+values come from the admin's `filter_values(name)` when it defines one
+(the SQLAlchemy admin answers it with `SELECT DISTINCT`); otherwise they
+are read from the admin's rows. `RelatedOnlyFilter` uses the same hook,
+where it returns the referenced primary keys.
+
+## Filtering by a number range
+
+```python
+class OrganizationAdmin(ModelAdmin):
+    filters = [NumericRangeFilter("balance")]
+```
+
+The panel shows Min and Max inputs. Like the date range, they post
+through a plain GET form, so the filter works with scripting off, and
+the URL carries `filter[balance]=1000:5000`. Either end may be left
+empty, both ends are inclusive, and a value that does not parse, or a
+minimum above the maximum, narrows nothing.
+
 ## Writing your own filter
 
-A filter is a base class, not a closed set. Subclass `Filter`, implement
-two methods and declare it like any built-in; Django calls this a
-`SimpleListFilter`, and the two halves are the same: the options, and
-the constraint.
+For a list of named options, subclass `SimpleListFilter`: give it a
+`name` (the URL parameter), a `label`, the options in `lookups()`, and
+the constraint in `filter()`.
+
+```python
+class BillingFilter(SimpleListFilter):
+    name = "billing"
+    label = "Billing"
+
+    def lookups(self):
+        return [("paid", "Paid"), ("free", "Free")]
+
+    def filter(self, objects, value, model_admin):
+        return [obj for obj in objects if (obj.plan != "Free") == (value == "paid")]
+```
+
+```python
+class UserAdmin(ModelAdmin):
+    filters = [BillingFilter()]
+```
+
+`filter()` runs only for a value `lookups()` offers: an empty or
+hand-typed value leaves the list as it is. A SQLAlchemy admin cannot run
+Python over its rows, so it accepts the filter only when it also defines
+`clause(model_admin, value)`, returning the SQL condition; without one,
+the admin refuses it when it is constructed.
+
+```python
+    def clause(self, model_admin, value):
+        paid = model_admin.model.plan != "Free"
+        return paid if value == "paid" else ~paid
+```
+
+Below the helper, a filter is a base class, not a closed set. Subclass
+`Filter`, implement two methods and declare it like any built-in:
 
 ```python
 class PlanFilter(Filter):

@@ -101,6 +101,29 @@
           <button type="submit" class="{{ ui('button', 'outline', 'size-xs') }} w-full">{{ _("Apply") }}</button>
         </form>
         {% endif %}
+        {% if control.kind == "numberrange" %}
+        <form method="get" action="{{ control.form_action }}" class="{{ ui('filter-panel', 'form') }}"
+              hx-get="{{ control.form_action }}" hx-target="#resource-list" hx-select="#resource-list"
+              hx-swap="outerHTML" hx-push-url="true">
+          {% for field in control.hidden %}
+          <input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+          {% endfor %}
+          <input type="hidden" name="{{ range_for_field }}" value="{{ control.name }}">
+          <div class="{{ ui('filter-panel', 'form-row') }}">
+            <label for="range-min-{{ control.name }}" class="{{ ui('filter-panel', 'form-label') }}">{{ _("Min") }}</label>
+            <input type="number" step="any" id="range-min-{{ control.name }}" name="{{ range_from_field }}"
+                   value="{{ control.range_from }}"
+                   class="{{ ui('input') }} {{ ui('filter-panel', 'form-input') }}">
+          </div>
+          <div class="{{ ui('filter-panel', 'form-row') }}">
+            <label for="range-max-{{ control.name }}" class="{{ ui('filter-panel', 'form-label') }}">{{ _("Max") }}</label>
+            <input type="number" step="any" id="range-max-{{ control.name }}" name="{{ range_to_field }}"
+                   value="{{ control.range_to }}"
+                   class="{{ ui('input') }} {{ ui('filter-panel', 'form-input') }}">
+          </div>
+          <button type="submit" class="{{ ui('button', 'outline', 'size-xs') }} w-full">{{ _("Apply") }}</button>
+        </form>
+        {% endif %}
       </div>
       {% endfor %}
     </div>
