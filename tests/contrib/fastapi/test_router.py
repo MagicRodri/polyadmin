@@ -36,13 +36,8 @@ def test_list_view_paginates():
         user_admin.create({"email": f"user{i}@example.com"})
     response = client.get("/admin/users?page=2&page_size=10")
     assert response.status_code == 200
-    # DataTablePagination (the reference data-table example) replaced the
-    # "Showing 11 to 15 of 15" line with a page indicator, a row count,
-    # and a rows-per-page control.
     assert "Page 2 of 2" in response.text
     assert "15 rows" in response.text
-    # The selection count is one translated sentence, with {n} left for
-    # Alpine to fill in from the ticked rows.
     assert 'data-selected-text="{n} of 15 rows selected"' in response.text
     assert "Rows per page" in response.text
 
@@ -165,13 +160,10 @@ def test_disabled_operations_are_not_routed():
     app.include_router(create_router(admin, base_path="/admin"), prefix="/admin")
     client = TestClient(app)
 
-    # "create"/"1/delete" aren't distinct routes here -- can_create=False
-    # means there's no dedicated POST /users/create route, so it falls
-    # through to whatever *does* match that path.
-    assert client.get("/admin/users/create").status_code == 404  # matches GET /{pk}, "create" isn't a real pk
-    assert client.post("/admin/users/create", data={}).status_code == 405  # path matches /{pk}, but only GET is registered
-    assert client.get("/admin/users/1/edit").status_code == 404  # no route has this shape at all
-    assert client.post("/admin/users/1/delete").status_code == 404  # no route has this shape at all
+    assert client.get("/admin/users/create").status_code == 404
+    assert client.post("/admin/users/create", data={}).status_code == 405
+    assert client.get("/admin/users/1/edit").status_code == 404
+    assert client.post("/admin/users/1/delete").status_code == 404
 
 
 def test_registered_page_route_is_mounted():

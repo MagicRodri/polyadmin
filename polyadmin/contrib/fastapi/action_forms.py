@@ -1,10 +1,3 @@
-"""The page between choosing a form action and running it (docs/model-admin.md).
-
-It reuses delete_selected's selection plumbing -- hidden pks or select-all
-filters, _return, _fingerprint, _confirmed -- so a form action works from the
-list's bulk bar and a record's detail page alike.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -42,7 +35,6 @@ class ActionFormRequest:
     return_to: str
     list_request: Any
     base_path: str
-    # The rows a bulk edit's user ticked "Change" on.
     ticked: set[str] = dc_field(default_factory=set)
 
 
@@ -73,9 +65,6 @@ def validate_action_form(fields: list[Any], data: dict[str, Any]) -> dict[str, l
 
 
 def _autocomplete_names(admin: Any, model_admin: Any, action: Action) -> set[str]:
-    """Which relation fields render as the lookup combobox. Bulk edit follows
-    the ModelAdmin's own edit form; any other action's single-valued relation
-    does whenever its target can be searched."""
     if action.name == BULK_EDIT_NAME:
         return set(model_admin.autocomplete_fields)
     names = set()
@@ -99,14 +88,7 @@ def _pk(value: Any) -> str | None:
 async def action_relation_options(
     admin: Any, principal: Any, fields: list[Any], data: dict[str, Any], autocomplete: set[str]
 ) -> dict[str, dict[str, Any]]:
-    """Like compute_relation_options, but for fields that belong to no record:
-    the current value is a posted pk, not a related object. Pks are compared
-    as strings, since the posted one is a string and get_pk's may not be.
-
-    Gated on the principal's `{target}.view`, the check the target's /lookup
-    makes: an action may need no more than the resource's own `.view`, so the
-    coarser `can_view` the edit form relies on would name records the
-    principal may not see."""
+    # Gated on "{target}.view" as /lookup is; pks compare as strings since the posted one is a string.
     result: dict[str, dict[str, Any]] = {}
     for field in fields:
         relation = getattr(field, "relation", None)
@@ -151,8 +133,6 @@ async def action_relation_options(
 
 
 def bulk_edit_blocked(admin: Any, principal: Any, model_admin: Any, objects: list[Any], names: set[str]) -> list[str]:
-    """Labels of the records the principal may not update, or on which one of
-    `names` is read-only. Any at all blocks the whole edit."""
     permission = resource_permission(model_admin.get_slug(), "update")
     return [
         _object_label(model_admin, obj)
@@ -205,7 +185,6 @@ async def render_action_form_page(
 
 
 async def resolve_action_form(ctx: ActionFormRequest) -> HTMLResponse | dict[str, Any]:
-    """The page to answer with, or the validated data to run the action with."""
     fields = list(ctx.action.form or ())
     if not ctx.form.get(CONFIRMED_FIELD):
         return await render_action_form_page(ctx, _default_data(fields), {})
@@ -226,9 +205,7 @@ async def resolve_action_form(ctx: ActionFormRequest) -> HTMLResponse | dict[str
             return await render_action_form_page(ctx, data, {}, blocked=blocked, status_code=422)
     errors = validate_action_form(fields, data)
     if bulk:
-        # The edit form's own validation, which a host may have extended.
-        # Complaints about unticked fields are dropped: they are not the
-        # form's to send, exactly as for read-only ones on the edit page.
+        # Unticked fields are not the form's to send, like read-only ones on the edit page.
         for name, messages in ctx.model_admin.validate(data).items():
             if name in only or name == "":
                 errors.setdefault(name, []).extend(m for m in messages if m not in errors.get(name, []))

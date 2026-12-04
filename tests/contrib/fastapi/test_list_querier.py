@@ -1,4 +1,3 @@
-"""The optional list_page capability."""
 import re
 
 from fastapi import FastAPI
@@ -10,16 +9,6 @@ from tests.core.test_model_admin import InMemoryUserAdmin
 
 
 class QueryingUserAdmin(InMemoryUserAdmin):
-    """Implements list_page. Records what it was asked for and returns a
-    fixed page, so the tests can assert both that the framework
-    delegated and that it left the result alone.
-
-    get_queryset deliberately returns a sentinel row that must never
-    reach a page: if the framework fell back to the in-memory path, that
-    row would show up and the assertions would fail loudly rather than
-    silently passing for the wrong reason.
-    """
-
     def __init__(self):
         super().__init__()
         self.calls = []
@@ -71,8 +60,6 @@ def test_list_querier_receives_the_whole_request():
 
 
 def test_list_querier_total_drives_pagination():
-    # The count the querier reports is what pagination believes -- the
-    # whole point of returning it separately from the rows.
     client, ma = querying_client()
     page = client.get("/admin/users?page_size=10").text
     assert str(ma.total) in page
@@ -100,10 +87,7 @@ def test_lookup_asks_the_querier_for_a_capped_page():
 
 
 def test_admin_without_list_page_still_paginates_in_memory():
-    # Both requests pin an explicit sort. The fixture stores rows in a
-    # dict and the framework has no default ordering, so without one the
-    # comparison would not be stable. (That missing default ordering is
-    # a real gap; see the roadmap.)
+    # An explicit sort: the dict-backed fixture has no stable order.
     user_admin = InMemoryUserAdmin()
     for i in range(25):
         user_admin.create({"email": f"user{i}@example.com"})

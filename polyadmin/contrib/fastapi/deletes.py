@@ -1,6 +1,3 @@
-"""delete_selected's confirmation step when the ModelAdmin previews deletes
-(docs/deletes.md)."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -22,10 +19,6 @@ RETURN_FIELD = "_return"
 
 
 def selection_items(admin: Any, principal: Any, model_admin: Any, objects: list[Any], base_path: str) -> list[dict[str, Any]]:
-    """The sample of a selection a confirmation page lists, each linked only
-    when the principal may view it. Built here rather than in the context
-    builder: the per-object view check lives in the adapter, and core must not
-    import one."""
     slug = model_admin.get_slug()
     return [
         {
@@ -51,8 +44,6 @@ async def confirm_delete_selected(
     list_request: Any,
     base_path: str,
 ) -> HTMLResponse | None:
-    """Answer with the confirmation page (deleting nothing), or return None when
-    the confirmed, unchanged, unblocked selection may be deleted."""
     fingerprint = selection_fingerprint(model_admin, objects)
     confirmed = bool(form.get(CONFIRMED_FIELD))
     changed = confirmed and select_all and form.get(FINGERPRINT_FIELD) != fingerprint

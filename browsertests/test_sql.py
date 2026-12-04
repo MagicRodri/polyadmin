@@ -1,9 +1,3 @@
-"""The SQL-backed Projects resources, in a real browser.
-
-Nothing here changes the seed: the create and the delete are both refused,
-so the other tests still find six projects and three clients.
-"""
-
 import re
 
 from conftest import ADMIN_URL

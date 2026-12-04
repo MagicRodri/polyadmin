@@ -1,7 +1,3 @@
-"""Translating polyadmin's filters into SQL WHERE clauses. Each translation
-mirrors the in-memory `Filter.apply` it replaces, so a list reads the same
-whichever side resolves it."""
-
 from __future__ import annotations
 
 from datetime import datetime, time

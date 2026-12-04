@@ -1,7 +1,3 @@
-"""SQLAlchemyModelAdmin: a ModelAdmin served from a SQLAlchemy 2.x (or SQLModel)
-async session. Search, filters, ordering and paging run in SQL; writes load the
-row and flush through the ORM, so mapper events fire for every change."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -21,9 +17,7 @@ from polyadmin.contrib.sqlalchemy.filters import check_translatable, filter_clau
 
 
 async def _execute(session: Any, statement: Any) -> Any:
-    """SQLAlchemy's own AsyncSession.execute, even on a subclass that overrides
-    it -- sqlmodel's deprecates execute() in favour of exec(), which returns a
-    different result shape."""
+    # AsyncSession.execute even on a subclass: sqlmodel's deprecates it for exec(), which returns a different shape.
     if isinstance(session, AsyncSession):
         return await AsyncSession.execute(session, statement)
     return await session.execute(statement)

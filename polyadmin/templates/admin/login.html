@@ -1,14 +1,3 @@
-{# Login page, ported from shadcn/ui's login-04 block.
-
-   The one page that does not extend base.html, and the reason a bare
-   layout exists: base.html wraps a nav built from what the current
-   principal may see, and here there is no principal yet. It still
-   includes admin/theme.html, so signing in does not flash a light page
-   at someone who chose dark.
-
-   Deliberately absent from the port: the social buttons, "Sign up" and
-   "Forgot your password?" -- the framework has no route behind any of
-   them. #}
 {% from "admin/components/csrf-field.html" import csrf_field %}
 {% from "admin/components/ui/locale-switcher.html" import locale_switcher_menu %}
 <!doctype html>
@@ -16,8 +5,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {# No hx-* on this page, so the token travels as a hidden field only --
-     but the meta tag stays for consistency with base.html. #}
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{{ _("Sign in") }} &middot; {{ _(site_title) }}</title>
   {% include "admin/theme.html" %}
@@ -28,9 +15,7 @@
     <div class="{{ ui('login', 'container') }}">
       <div class="{{ ui('card') }} overflow-hidden">
         <div class="{{ ui('login', 'grid') }}">
-          {# method="post" with no action: the form posts back to the
-             same URL, which carries ?next= through a failed attempt
-             without needing a second hidden field. #}
+          {# No action: posting back to the same URL carries ?next= through a failed attempt. #}
           <form method="post" class="{{ ui('login', 'form') }}">
             <div class="{{ ui('login', 'stack') }}">
               <div class="{{ ui('login', 'heading') }}">
@@ -38,15 +23,11 @@
                 <p class="{{ ui('login', 'subtitle') }}">{{ _("Sign in to %(site)s", site=_(site_title)) }}</p>
               </div>
 
-              {# One message for a bad password and for no such user
-                 alike -- see core/login.py's LoginBackend on why the
-                 backend must not distinguish them either. #}
               {% if error %}
               <div class="{{ ui('alert', 'destructive') }}" role="alert">
                 <p class="{{ ui('alert', 'description') }}">{{ error }}</p>
               </div>
               {% endif %}
-              {# Not an error: what logout redirects back with. #}
               {% if notice %}
               <div class="{{ ui('alert') }}" role="status">
                 <p class="{{ ui('alert', 'description') }}">{{ notice }}</p>
@@ -55,12 +36,7 @@
 
               <div class="{{ ui('login', 'group') }}">
                 <label for="login-identifier" class="{{ ui('label') }}">{{ _("Username or email") }}</label>
-                {# The submitted value is echoed back so a typo in the
-                   password does not cost the identifier as well.
-                   type="text", not "email": a plain username must not
-                   be rejected by HTML5 validation before it reaches the
-                   backend, which is the one that actually knows what
-                   identifiers it accepts. #}
+                {# type="text", not "email": a plain username must reach the backend. #}
                 <input type="text" id="login-identifier" name="identifier"
                        value="{{ identifier }}" placeholder="{{ _('m@example.com or username') }}"
                        autocomplete="username" required autofocus
@@ -79,9 +55,6 @@
             </div>
           </form>
 
-          {# login-04's photograph column. A framework has no photo to
-             ship, so this is the site's own identity instead -- which is
-             more use to someone who administers several. #}
           <div class="{{ ui('login', 'aside') }}">
             <div class="{{ ui('login', 'panel') }}">
               {% if site_logo_url %}

@@ -1,31 +1,3 @@
-{# Calendar + DatePicker, ported from shadcn/ui.
-
-   There is no react-day-picker here, so the month grid is computed by
-   the `adminCalendar` factory -- always six weeks, so the popover never
-   changes height as you page through months.
-
-   Three macros:
-
-     calendar()          the month grid alone. Must be called inside an
-                         element whose x-data is adminCalendar(), and
-                         expects an x-ref="dateInput" in the same scope:
-                         the grid never holds the value, it only writes
-                         to that input, which stays the single source of
-                         truth.
-
-     date_picker(...)    the whole control -- a native
-                         <input type="date"> that opens the grid in a
-                         popover when clicked, and still takes a date
-                         typed on the keyboard.
-
-     calendar_script()   the shared Alpine factory, included once by
-                         admin/base.html.
-
-   The native input stays underneath because it already posts
-   YYYY-MM-DD with no JS and gets the platform picker on mobile. The
-   popover is an enhancement over it, not a replacement, so a date field
-   works identically with Alpine absent and the server never has to care
-   which one was used. #}
 {% from "admin/components/icons.html" import icon %}
 
 {% macro calendar() %}
@@ -76,18 +48,13 @@
 
 {% macro calendar_script() %}
 <script>
-  // Idempotent global, same pattern as window.toast (toasts.html) and
-  // window.adminConfirmSubmit (action_confirm_modal.html) -- the
-  // component may be included many times per page, but only the first
-  // copy defines the factory.
+  // Idempotent global: only the first included copy defines the factory.
   window.adminCalendar = window.adminCalendar || function () {
     return {
       open: false,
-      // The month on screen. Never the selection -- that lives in the
-      // date input (see this file's header comment).
+      // Never the selection, which lives in the date input.
       view: new Date(),
 
-      // Monday-first short weekday names in the page's language.
       // 2024-01-01 was a Monday.
       get weekdays() {
         var format = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: "short" });
@@ -100,9 +67,7 @@
         this.view = this.parsed() || new Date();
       },
 
-      // Local-time construction on purpose: `new Date("2024-03-01")`
-      // parses as UTC and can land on the previous day west of
-      // Greenwich, which would render the wrong month.
+      // Local-time construction: new Date("2024-03-01") parses as UTC and can land on the previous day.
       parsed() {
         var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(this.$refs.dateInput.value || "");
         return match ? new Date(+match[1], +match[2] - 1, +match[3]) : null;
@@ -127,7 +92,6 @@
 
       get days() {
         var first = new Date(this.view.getFullYear(), this.view.getMonth(), 1);
-        // Back up to the Monday of the week the 1st falls in.
         // getDay() is 0=Sunday, so (day + 6) % 7 is 0=Monday.
         var start = new Date(first);
         start.setDate(1 - ((first.getDay() + 6) % 7));
@@ -149,8 +113,7 @@
 
       pick(iso) {
         this.$refs.dateInput.value = iso;
-        // So anything listening on the input (htmx hx-trigger="change",
-        // a validation handler) reacts as if a person had typed it.
+        // So listeners on the input react as if a person had typed it.
         this.$refs.dateInput.dispatchEvent(new Event("change", { bubbles: true }));
         this.open = false;
       },
@@ -162,8 +125,7 @@
       },
 
       toggle() {
-        // Re-sync on open: the input may have been typed into directly
-        // since the last time the grid was shown.
+        // The input may have been typed into since the grid was last shown.
         if (!this.open) this.view = this.parsed() || new Date();
         this.open = !this.open;
       },

@@ -1,6 +1,3 @@
-"""Internationalisation: the Translator, locale resolution, and the
-helpers host code uses to translate its own strings. See docs/i18n.md."""
-
 from polyadmin.i18n.context import (
     N_,
     LocaleContext,

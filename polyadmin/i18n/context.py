@@ -1,9 +1,3 @@
-"""The request's locale, for code that has no request to hand.
-
-Set per request by the FastAPI adapter's route class; action handlers,
-validators and ModelAdmin methods read it through these helpers.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -41,7 +35,6 @@ def ngettext(singular: str, plural: str, n: int) -> str:
 
 
 def N_(message: str) -> str:
-    """Mark a string for extraction without translating it."""
     return message
 
 

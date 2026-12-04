@@ -1,6 +1,3 @@
-{# Search bar. Auto-submits via HTMX, swapping just #resource-list, and
-   carries the current filters and sort as hidden fields so searching
-   never clears them. #}
 <form class="{{ ui('toolbar', 'item') }}"
   hx-get="{{ base_path }}/{{ model_admin.get_slug() }}"
   hx-target="#resource-list"

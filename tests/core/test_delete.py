@@ -1,5 +1,3 @@
-"""The delete-preview capability and its resolution (docs/deletes.md)."""
-
 import asyncio
 from dataclasses import dataclass
 
@@ -198,5 +196,5 @@ def test_cascade_into_a_type_with_delete_disabled_blocks():
 
 def test_selection_fingerprint_is_sorted_and_stable():
     objs = [Item(id=2, name=""), Item(id=10, name=""), Item(id=1, name="")]
-    # sha256("1\n10\n2"): the Go implementation asserts the same literal.
+    # The Go implementation asserts the same literal.
     assert selection_fingerprint(UserAdmin(), objs) == "32d5c2d95a5bef8b0f13c335628b73422fa80b6eba491f32520f57a395c464bb"

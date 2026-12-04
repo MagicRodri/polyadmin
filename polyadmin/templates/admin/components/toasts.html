@@ -1,22 +1,3 @@
-{# Toast notifications: Sonner, the toaster shadcn/ui ships.
-
-   Sonner's anatomy is kept -- a column of cards in the bottom-right
-   corner, each led by the icon for its level, with the title and
-   description stacked beside it and a close button parked half outside
-   the top-left corner that only appears on hover. So is the timer
-   pausing while the pointer rests on a toast, which is what makes a
-   four-second message readable.
-
-   What is not ported is Sonner's collapsed peek-stack: three toasts
-   visible, the ones behind scaled down and offset, expanding on hover.
-   That choreography is for an app raising toasts continuously; this
-   admin only ever shows the handful of flash messages a redirect
-   leaves, so they stack plainly.
-
-   Flash messages arrive as plain data rather than a JS call, and are
-   relayed into `toast()` through a hidden data-* element, so a message
-   containing quotes can never break out of an interpolated JS
-   string. #}
 {% from "admin/components/icons.html" import icon %}
 {% if messages %}
 <div id="flash-messages" class="hidden" aria-hidden="true">
@@ -31,14 +12,10 @@
       tabindex="-1" aria-label="{{ _('Notifications') }}"
       class="{{ ui('toast', 'list') }}" x-cloak>
     <template x-for="toast in toasts" :key="toast.id">
-      {# role=status rather than alert: a flash message is a report of
-         something that already happened, so it should not interrupt a
-         screen reader mid-sentence. #}
+      {# status, not alert: a flash reports something done and should not interrupt a screen reader. #}
       <li role="status" aria-live="polite" aria-atomic="true" :data-type="toast.type"
           @mouseenter="pause(toast)" @mouseleave="resume(toast)"
           x-show="toast.visible"
-          {# Sonner's own curves: it rises from below the viewport edge
-             and leaves the same way, quickly. #}
           x-transition:enter="transition duration-[400ms] ease-[cubic-bezier(0.21,1.02,0.73,1)]"
           x-transition:enter-start="translate-y-full opacity-0"
           x-transition:enter-end="translate-y-0 opacity-100"
@@ -46,7 +23,6 @@
           x-transition:leave-start="translate-y-0 opacity-100"
           x-transition:leave-end="translate-y-full opacity-0"
           class="{{ ui('toast', 'root') }}">
-        {# A plain toast carries no icon, exactly as Sonner's does. #}
         <span x-show="toast.type !== 'default'" class="{{ ui('toast', 'icon') }}"
               :class="{ 'text-emerald-600 dark:text-emerald-400': toast.type === 'success',
                         'text-amber-600 dark:text-amber-400': toast.type === 'warning',
@@ -69,13 +45,10 @@
 </template>
 
 <script>
-  // The toaster's queue. Each toast owns its own timer so that hovering
-  // one holds only that one open.
+  // Each toast owns its timer so hovering one holds only that one open.
   window.adminToaster = window.adminToaster || function () {
     return {
       toasts: [],
-      // Sonner's defaults: four seconds on screen, and 200ms for the
-      // leave transition to play before the node is dropped.
       duration: 4000,
       leaveMs: 200,
 
@@ -90,14 +63,10 @@
           remaining: this.duration,
           startedAt: 0,
         });
-        // Alpine's reactivity only tracks writes made through the proxy,
-        // so everything past this point works on the array's element,
-        // never on the object literal above.
+        // Alpine tracks only writes through the proxy, so work on the array's element from here on.
         var toast = this.toasts[this.toasts.length - 1];
         var self = this;
-        // x-show needs to render the element hidden once before it has
-        // an "off" state to animate away from; without the gap the toast
-        // simply appears.
+        // x-show must render hidden once before it has an off state to animate from.
         setTimeout(function () { toast.visible = true; self.resume(toast); }, 10);
       },
 
@@ -133,15 +102,7 @@
       detail: { type: options.type || "default", message: message, description: options.description || "" },
     }));
   };
-  // Deferred to DOMContentLoaded: Alpine loads via `defer` (base.html),
-  // so it only walks the DOM -- and attaches the teleported toast
-  // container's @toast-show.window listener -- once the document has
-  // finished parsing. This script is a plain inline <script>, which
-  // (unlike `defer`d ones) runs immediately at its position in the
-  // document; dispatching straight away fired the event before that
-  // listener existed, so the toast silently never appeared. Deferred
-  // scripts always finish before DOMContentLoaded fires, so waiting
-  // for it guarantees Alpine has already initialized.
+  // Deferred: Alpine loads with defer, so its listeners attach only after parsing.
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("#flash-messages [data-text]").forEach(function (el) {
       var type = { error: "danger", warning: "warning", success: "success" }[el.dataset.level] || "default";

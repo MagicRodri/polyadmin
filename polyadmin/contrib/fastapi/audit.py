@@ -1,5 +1,3 @@
-"""Recording changes into the configured audit logger."""
-
 from __future__ import annotations
 
 import logging
@@ -13,9 +11,6 @@ logger = logging.getLogger("polyadmin")
 
 
 def object_label(model_admin: ModelAdmin, obj: Any) -> str:
-    """A short human label for an object, matching the breadcrumb rule:
-    the first search field, else the first list column, else the pk.
-    """
     names = list(model_admin.search_fields) or list(model_admin.list_display)
     for name in names:
         try:
@@ -26,14 +21,7 @@ def object_label(model_admin: ModelAdmin, obj: Any) -> str:
 
 
 def record_audit(admin: Any, principal: Any, model_admin: ModelAdmin, action: str, obj: Any) -> None:
-    """Write one entry, if a logger is configured at all.
-
-    Called after the change has already succeeded, so a logger error is
-    reported and dropped rather than raised: failing the request here
-    would show the user an error beside a change that did happen, which
-    is worse than a missing log line. The label is captured now because
-    the record may be gone by the time anyone reads the entry.
-    """
+    # Called after the change succeeded, so a logger error is reported rather than raised.
     if admin.audit_logger is None:
         return
     entry = AuditEntry(
@@ -46,7 +34,7 @@ def record_audit(admin: Any, principal: Any, model_admin: ModelAdmin, action: st
     )
     try:
         admin.audit_logger.record(entry)
-    except Exception as exc:  # noqa: BLE001 -- see the docstring
+    except Exception as exc:  # noqa: BLE001
         logger.warning(
             "audit log rejected a %s on %s: %s", action, model_admin.get_slug(), exc
         )

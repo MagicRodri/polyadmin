@@ -1,16 +1,3 @@
-{# Light/dark toggle, plus the tooltip that labels it.
-
-   The button reads and writes $store.theme, which owns both the `dark`
-   class on <html> and the localStorage write, so this is pure
-   presentation and a second copy cannot fall out of sync with it.
-
-   The tooltip is CSS-only -- `peer-hover:`/`peer-focus-visible:` on a
-   sibling -- rather than shadcn's Radix version, which portals and
-   tracks with Floating UI: neither is needed for a label pinned under a
-   fixed-size icon button, and this costs no JS. `pointer-events-none`
-   keeps it from eating the hover it depends on. Right-aligned, not
-   centred: the toggle ends the header, and a centred label wider than
-   the button overhung the viewport and scrolled every page sideways. #}
 {% from "admin/components/icons.html" import icon %}
 {% macro theme_toggle() %}
 <span class="relative inline-flex">
@@ -18,10 +5,7 @@
           class="peer {{ ui('button', 'ghost-muted', 'size-icon-sm') }}"
           :aria-pressed="$store.theme.dark ? 'true' : 'false'"
           aria-label="{{ _('Toggle dark mode') }}">
-    {# No x-cloak: with Alpine still loading, x-show has not run and
-       both icons would show at once. The sun is the server-rendered
-       default and the moon starts hidden, so the pre-Alpine frame shows
-       exactly one icon either way. #}
+    {# No x-cloak: before Alpine runs, the server-rendered default shows exactly one icon. #}
     <span x-show="!$store.theme.dark">{{ icon("sun", "w-4 h-4") }}</span>
     <span x-show="$store.theme.dark" style="display: none">{{ icon("moon", "w-4 h-4") }}</span>
   </button>

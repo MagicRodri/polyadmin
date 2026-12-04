@@ -1,12 +1,3 @@
-"""Browser coverage for the flows a unit test cannot see.
-
-Every assertion checks state the server actually holds, or a style the
-browser actually resolved. Two past failures are the reason: scripts
-that asserted the absence of an error string and passed against a form
-that had never been submitted, and a login page that shipped with a
-panel the same colour as the page behind it.
-"""
-
 import re
 import uuid
 
@@ -58,12 +49,6 @@ def test_signing_in_lands_on_the_requested_page(anon_page):
 
 
 def test_login_panel_is_visible_against_the_page(anon_page):
-    """The regression this suite exists for.
-
-    The panel and the page background were both bg-muted, so the card
-    read as half-width with text floating beside it. Only comparing the
-    two resolved colours catches that.
-    """
     anon_page.goto(f"{ADMIN_URL}/login")
     for dark in (False, True):
         anon_page.evaluate("dark => document.documentElement.classList.toggle('dark', dark)", dark)
@@ -115,8 +100,7 @@ def test_edit_a_record(admin_page):
     admin_page.fill("#field-email", changed)
     admin_page.click("button[type=submit][form=resource-form]")
 
-    # Let the save's own navigation commit: going straight to the list
-    # races it, and Chromium aborts the second navigation.
+    # Let the save's navigation commit: going straight to the list races it and Chromium aborts one.
     expect(admin_page).not_to_have_url(re.compile(r"/edit$"))
     expect(rows_matching(admin_page, changed)).to_have_count(1)
     expect(rows_matching(admin_page, email)).to_have_count(0)
@@ -143,14 +127,9 @@ def test_search_filters_the_table_without_a_reload(admin_page):
     before = admin_page.locator("table tbody tr").count()
     assert before > 1, "need more than one row to prove filtering"
 
-    # #search, not input[name=search]: the bulk-actions form carries a
-    # hidden mirror of the same name.
-    #
-    # Typed, not filled: the search bar submits on keyup, and fill() sets
-    # the value without producing key events.
+    # #search: the bulk-actions form carries a hidden input of the same name.
     admin_page.locator("#search").press_sequentially("admin@example.com")
     expect(admin_page.locator("table tbody tr")).to_have_count(1)
-    # The swapped region and its toolbar both have to survive the swap.
     expect(admin_page.locator("#resource-list")).to_be_visible()
     expect(admin_page.locator("#search")).to_be_visible()
 
@@ -179,8 +158,6 @@ def test_select_is_arrow_navigable(admin_page):
     expect(trigger).to_have_attribute("aria-expanded", "true")
 
     trigger.press("ArrowDown")
-    # aria-activedescendant lives on the combobox, not on the listbox it
-    # controls, which is what the ARIA pattern specifies.
     assert trigger.get_attribute("aria-activedescendant")
 
 
@@ -196,17 +173,12 @@ def test_inline_table_shows_its_row_actions(admin_page):
         }"""
     )
     assert overflow <= 0, f"the inline table overflows its card by {overflow}px"
-    # The row opens from its primary key's own cell; there is no trailing
-    # View column any more.
     row_link = admin_page.locator("#inline-users table tbody tr td").first.locator("a").first
     expect(row_link).to_be_visible()
     expect(admin_page.locator("#inline-users a", has_text="View")).to_have_count(0)
 
 
 def test_inline_relation_controls_are_not_clipped(admin_page):
-    """The row's relation controls are the admin's own select and
-    multi-select, and their popovers are portalled out of the row -- a
-    row clips anything taller than itself."""
     admin_page.goto(f"{ADMIN_URL}/organizations/1/edit")
     triggers = admin_page.locator("#inline-users button[aria-haspopup=listbox]")
     expect(triggers.first).to_be_visible()
@@ -261,9 +233,6 @@ def test_sidebar_rail_sits_on_the_sidebar_edge(admin_page):
 
 
 def test_a_long_dashboard_widget_scrolls_inside_its_own_card(admin_page):
-    """The example's "Recent users" table lists every seeded user. Its
-    card has to scroll rather than grow: in a grid, one tall card
-    stretches every card beside it to match."""
     admin_page.goto(ADMIN_URL)
     card_body = admin_page.locator("div.ui-scroll-area:has(table)").first
     expect(card_body).to_be_visible()
@@ -277,7 +246,6 @@ def test_a_long_dashboard_widget_scrolls_inside_its_own_card(admin_page):
     header_after = admin_page.locator("div.ui-scroll-area:has(table) thead").first.bounding_box()["y"]
     assert abs(header_after - header_before) <= 1, "the columns scrolled away with the rows"
 
-    # And no card was stretched to the table's full height.
     heights = admin_page.eval_on_selector_all(
         "div.ui-scroll-area", "els => els.map(el => el.getBoundingClientRect().height)"
     )
@@ -285,7 +253,6 @@ def test_a_long_dashboard_widget_scrolls_inside_its_own_card(admin_page):
 
 
 def test_a_flash_message_becomes_a_toast(admin_page):
-    """Saving leaves a flash message behind; the toaster raises it."""
     admin_page.goto(f"{ADMIN_URL}/users/create")
     admin_page.fill("#field-email", unique_email())
     admin_page.click("button[type=submit][form=resource-form]")
@@ -294,9 +261,6 @@ def test_a_flash_message_becomes_a_toast(admin_page):
 
 
 def test_a_toast_is_sonner_shaped_and_waits_while_hovered(admin_page):
-    """Sonner's own geometry and its hover-to-hold timer. The toast is
-    raised by hand rather than by a save, so these assertions are not
-    racing a four-second timer that started with the page load."""
     admin_page.goto(f"{ADMIN_URL}/users")
     admin_page.evaluate("() => window.toast('Saved', { type: 'success', description: 'Two rows changed.' })")
 
@@ -308,13 +272,10 @@ def test_a_toast_is_sonner_shaped_and_waits_while_hovered(admin_page):
     assert viewport["width"] - (box["x"] + box["width"]) <= 40, "the toast is not in the right-hand corner"
     assert viewport["height"] - (box["y"] + box["height"]) <= 40, "the toast is not in the bottom corner"
 
-    # The four-second timer holds while the pointer rests on it.
     toast.hover()
     admin_page.wait_for_timeout(4500)
     expect(toast).to_be_visible()
 
-    # Sonner parks the close button on the top-left corner, not inside
-    # the toast's right edge.
     close = toast.locator("button")
     assert close.bounding_box()["x"] < box["x"] + 20
     close.click()
@@ -322,8 +283,6 @@ def test_a_toast_is_sonner_shaped_and_waits_while_hovered(admin_page):
 
 
 def test_no_dashboard_widget_scrolls_sideways(admin_page):
-    """A card is a fixed column of the grid, so its content wraps rather
-    than handing the reader a sideways scrollbar inside the card."""
     admin_page.goto(ADMIN_URL)
     overflows = admin_page.eval_on_selector_all(
         "div.ui-scroll-area",
@@ -334,8 +293,6 @@ def test_no_dashboard_widget_scrolls_sideways(admin_page):
 
 
 def test_the_user_menu_holds_actions_only(admin_page):
-    """The trigger sits directly beside the menu and already shows who
-    you are; the menu is for what you can do."""
     admin_page.goto(f"{ADMIN_URL}/users")
     trigger = admin_page.locator('aside button[aria-haspopup="menu"]').last
     expect(trigger).to_be_visible()
@@ -349,9 +306,6 @@ def test_the_user_menu_holds_actions_only(admin_page):
 
 
 def test_filtering_by_a_related_record(admin_page):
-    """The organization filter is the lookup-backed combobox, because the
-    field is in autocomplete_fields. Selecting an option writes the pk
-    into the form's hidden input; Apply submits it."""
     admin_page.goto(f"{ADMIN_URL}/users")
     admin_page.click("button:has-text('Filters')")
     panel = admin_page.locator('[role="dialog"][aria-label="Filters"]')
@@ -360,15 +314,8 @@ def test_filtering_by_a_related_record(admin_page):
     trigger = panel.locator('input[role="combobox"]').first
     expect(trigger).to_be_visible()
     trigger.click()
-    # Before typing: the unfiltered page includes an organization "Acme"
-    # would never match, so the assertions below only pass once /lookup
-    # actually narrows to the typed query (the combobox's text input has
-    # to carry its value as the request's own "q" for that to happen --
-    # a bug here previously left every keystroke re-fetching the same
-    # unfiltered list, which "an option is visible" alone would not catch).
     expect(admin_page.locator('[role="listbox"]', has_text="Widgets Inc")).to_be_visible()
-    # Typed, not filled: the lookup fires on keyup (hx-trigger), and
-    # fill() sets the value without dispatching one.
+    # Typed, not filled: the lookup fires on keyup, which fill() never dispatches.
     trigger.press_sequentially("Acme", delay=30)
     options = admin_page.locator('[role="listbox"] [data-pk]')
     expect(options.first).to_be_visible()
@@ -380,16 +327,10 @@ def test_filtering_by_a_related_record(admin_page):
 
     expect(admin_page).to_have_url(re.compile(r"filter"))
     expect(admin_page.locator("table tbody tr").first).to_be_visible()
-    # The combobox's text input rides in the same form Apply submits
-    # natively (hx-disinherit isolates its own /lookup wiring, not this).
-    # Without the form's own hx-params="not q" excluding it, the search
-    # text tags along into this URL as a stray, meaningless ?q=Acme.
     assert "q=" not in admin_page.url, f"combobox search text leaked into the URL: {admin_page.url}"
 
 
 def test_the_filter_panel_combobox_is_not_clipped(admin_page):
-    """The panel is a scrolling sheet with a focus trap; a popover inside
-    it has been clipped by an ancestor's overflow twice before."""
     admin_page.goto(f"{ADMIN_URL}/users")
     admin_page.click("button:has-text('Filters')")
     panel = admin_page.locator('[role="dialog"][aria-label="Filters"]')
@@ -412,25 +353,19 @@ def test_the_filter_panel_combobox_is_not_clipped(admin_page):
 
 
 def test_filtering_by_a_custom_date_range(admin_page):
-    """The range is two date inputs and a submit, not a link, so this is
-    the one filter whose form has to carry the rest of the list."""
     admin_page.goto(f"{ADMIN_URL}/organizations?search=Acme")
     admin_page.click("button:has-text('Filters')")
     panel = admin_page.locator('[role="dialog"][aria-label="Filters"]')
 
-    # Wide enough to include Acme, founded 2019 in the seed.
     panel.locator('input[name="_range_from"]').fill("2010-01-01")
     panel.locator('input[name="_range_to"]').fill("2030-01-01")
     panel.locator('button[type="submit"]').first.click()
 
-    # The search the reader had must survive applying a range.
     expect(admin_page).to_have_url(re.compile(r"search=Acme"))
     expect(admin_page.locator("table tbody tr").first).to_be_visible()
 
 
 def test_a_host_written_filter_appears_in_the_panel(admin_page):
-    """The example's own Plan filter: the hook, exercised rather than
-    only documented."""
     admin_page.goto(f"{ADMIN_URL}/users")
     admin_page.click("button:has-text('Filters')")
     panel = admin_page.locator('[role="dialog"][aria-label="Filters"]')
@@ -589,8 +524,7 @@ def test_the_organization_filter_is_searchable(admin_page):
     search = admin_page.locator('[role="listbox"] input[x-ref="search"]:visible')
     expect(search).to_be_focused()
     search.click()
-    # Outlast the close transition: a click that wrongly counts as outside
-    # the portalled listbox would only hide it once that has run.
+    # Outlast the close transition, or a click wrongly counted as outside would go unnoticed.
     admin_page.wait_for_timeout(300)
     expect(search).to_be_visible()
     options = admin_page.locator('[role="listbox"] [role="option"]:visible')

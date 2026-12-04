@@ -1,7 +1,3 @@
-"""Inline-aware helpers for the FastAPI adapter -- builds the render
-context for a ModelAdmin's declared `inlines` (see core/inline.py) and
-validates those declarations at router-mount time.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -20,12 +16,7 @@ def inline_label(admin: Admin, inline: Inline) -> str:
 
 
 def validate_inlines(admin: Admin, model_admin: ModelAdmin) -> None:
-    """The two startup invariants an `Inline` declaration must satisfy
-    -- run once per registered ModelAdmin at router-mount time (after
-    every ModelAdmin is registered, so cross-admin lookups resolve),
-    before any request is served. Mirrors Admin.register's
-    fail-fast-on-duplicate-slug precedent.
-    """
+    # Runs at mount, after every ModelAdmin is registered, so cross-admin lookups resolve.
     parent_slug = model_admin.get_slug()
     seen: set[str] = set()
     for inline in model_admin.inlines:
@@ -56,19 +47,11 @@ def validate_inlines(admin: Admin, model_admin: ModelAdmin) -> None:
 
 
 def _pk_column(child_admin: Any, field_names: list[str]) -> str | None:
-    """The field whose value is the record's primary key, or the first
-    field when none is shown. None when there are no columns at all.
-
-    get_pk() reads a value, not a field name -- a ModelAdmin may override
-    it -- so the column is found by asking a probe object which attribute
-    the two agree on.
-    """
     if not field_names:
         return None
     probe = getattr(child_admin, "model", None)
     for name in field_names:
-        # A ModelAdmin's get_pk defaults to `.id`; a name that resolves to
-        # the same attribute is the primary key's column.
+        # get_pk defaults to `.id`; a name resolving to the same attribute is the pk column.
         if name == "id" or (probe is not None and getattr(probe, "pk_field", None) == name):
             return name
     return field_names[0]
@@ -84,21 +67,6 @@ async def build_inline_context(
     *,
     redisplay: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """One entry per `model_admin.inlines` the current principal may
-    view at all -- an entry is omitted entirely (the whole section
-    hidden, not just its controls) if the principal lacks the child's
-    own `.view` permission, same principle as relation-link hiding
-    elsewhere in the framework.
-
-    `mode` is "placeholder" (create page -- no parent pk yet, no rows
-    or add-form built), "edit" (rows + a persistent blank add-row, all
-    editable), or "readonly" (rows only, using the child's
-    detail_fields, no add/edit/remove controls).
-
-    `redisplay`, when given, is `{"pk": child_pk_or_None, "data":...,
-    "errors":...}` for the one row (or the add-row, if pk is None)
-    being redisplayed after a failed inline mutation.
-    """
     sections: list[dict[str, Any]] = []
     for inline in model_admin.inlines:
         try:
@@ -115,11 +83,7 @@ async def build_inline_context(
         child_perms = compute_permissions(admin, principal, child_admin)
         field_names = [name for name in child_admin.get_form_fields() if name != inline.fk_field]
         detail_field_names = [name for name in child_admin.get_detail_fields() if name != inline.fk_field]
-        # Which readonly column opens the record. The primary key's own
-        # column when it is shown -- an id is the one cell that is never a
-        # link already and never wraps -- and the first column otherwise,
-        # so a row is always reachable. See the readonly table in
-        # components/inline.html.
+        # An id is never already a link and never wraps; otherwise the first column keeps every row reachable.
         link_field = _pk_column(child_admin, detail_field_names)
 
         rows: list[dict[str, Any]] = []
@@ -160,7 +124,6 @@ async def build_inline_context(
             {
                 "slug": inline.child,
                 "label": inline_label(admin, inline),
-                # The child's own placeholder, not the parent's.
                 "empty_value": child_admin.get_empty_value(),
                 "layout": inline.layout,
                 "mode": mode,

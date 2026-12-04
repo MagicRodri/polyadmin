@@ -1,23 +1,10 @@
 {% from "admin/components/ui/combobox.html" import combobox %}
 {% from "admin/components/ui/switch.html" import switch_control %}
-{# Form/FormItem, ported from shadcn/ui: every branch below renders the
-   same label + control + description + error unit, with the wrapper
-   classes from ui('field', ...) so a custom field lines up with the
-   generated ones for free.
-
-   Controls that must survive a JS-free POST stay native elements styled
-   to match shadcn -- checkbox and <input type="date"> -- rather than
-   shadcn's Radix-backed versions. The Alpine-driven ports are the
-   relation combobox and the calendar popover.
-
-   `with context` so the combobox branch can read `base_path` for its
-   /lookup URL without every call site passing it through. #}
 {% from "admin/components/icons.html" import icon %}
 {% from "admin/components/ui/calendar.html" import date_picker %}
 {% from "admin/components/ui/select.html" import select %}
 {% from "admin/components/ui/multi-select.html" import multi_select %}
-{# `key` keeps a control's element ids unique when the same field renders
-   more than once on a page, as it does in every row of an inline. #}
+{# `key` keeps element ids unique when a field renders in several inline rows. #}
 {% macro render_form_input(field, value, errors, relation=none, readonly_field=false, key="") %}
 {% set input_types = {
   "integer": "number",
@@ -28,13 +15,8 @@
   "datetime": "datetime-local",
   "password": "password",
 } %}
-{# A boolean renders as a switch on the same row as its name: a toggle
-   reads as a setting, and a setting's name belongs beside it. Every
-   other type keeps the label-above-control layout. #}
 {% set inline = field.field_type == "boolean" and not readonly_field %}
 <div class="{{ ui('field') }}{% if inline %} {{ ui('field', 'row') }}{% endif %}">
-  {# Inline: the control comes first in source order, so the switch sits
-     to the left of the name it belongs to. #}
   {% if inline %}
   <div class="shrink-0">{{ switch_control(field.name, "field-" ~ field.name, value, field.disabled) }}</div>
   {% endif %}
@@ -49,9 +31,7 @@
   </span>
   {% if not inline %}
   <div class="{{ ui('field', 'control') }}">
-  {# Read-only wins over every type branch below: no control, and
-     nothing posted. The handler refuses the name too -- omitting the
-     input here is presentation, not protection. #}
+  {# The handler refuses the name too; omitting the input is presentation, not protection. #}
   {% if readonly_field %}
   {% set shown = value|form_value(field.field_type) %}
   <p class="{{ ui('field', 'readonly') }}">{{ shown if shown else "&mdash;" | safe }}</p>
@@ -63,9 +43,7 @@
             class="{{ ui('textarea') }}">{{ value or "" }}</textarea>
 
   {% elif field.field_type == "date" %}
-  {# DatePicker: a native date input (which already posts YYYY-MM-DD
-     with no JS and gets the platform picker on mobile) plus the shadcn
-     Calendar port in a popover beside it. See components/ui/calendar.html. #}
+  {# A native date input posts without JS and gets the platform picker on mobile. #}
   {{ date_picker(field.name, value|form_value(field.field_type), field.required, field.disabled) }}
   {% elif field.field_type == "enum" %}
   {% set enum_options = namespace(pairs=[]) %}

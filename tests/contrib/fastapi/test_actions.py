@@ -81,9 +81,7 @@ def test_unknown_action_name_is_404():
 
 
 def test_action_route_not_registered_when_no_actions_declared():
-    # disable_delete_selected as well as declaring none: every admin that
-    # can delete now carries the built-in bulk delete, so "no actions"
-    # means opting out of that too.
+    # Every admin that can delete carries the built-in bulk delete, so "no actions" means opting out of it too.
     class NoActions(InMemoryUserAdmin):
         disable_delete_selected = True
 
@@ -158,9 +156,6 @@ def test_action_bar_submits_on_select_with_no_apply_step():
 
 
 def test_detail_and_form_pages_share_the_same_page_shell():
-    """Both record pages use ui("page"): a width-capped column centered
-    on both axes, with the action bar pinned to the bottom so a long
-    record scrolls underneath it instead of burying its own buttons."""
     client, user_admin = make_client()
     a = user_admin.create({"email": "a@example.com"})
 
@@ -173,9 +168,6 @@ def test_detail_and_form_pages_share_the_same_page_shell():
 
 
 def test_record_page_actions_sit_in_the_sticky_bar_not_the_scrolling_body():
-    """The buttons must be outside the scrolling column -- if they drift
-    back into it they scroll away on a long record, which is the whole
-    thing the sticky bar exists to prevent."""
     client, user_admin = make_client()
     a = user_admin.create({"email": "a@example.com"})
 
@@ -185,7 +177,6 @@ def test_record_page_actions_sit_in_the_sticky_bar_not_the_scrolling_body():
     assert bar_at != -1 and save_at > bar_at, (
         "expected the Save buttons to render inside the sticky action bar"
     )
-    # Outside #resource-form, so they need the form attribute to submit it.
     assert 'form="resource-form"' in page
 
 
@@ -211,10 +202,6 @@ def test_detail_view_shows_record_action_button():
 
 
 def test_detail_record_action_buttons_stretch_while_the_bar_is_stacked():
-    # An action's <button> is a grandchild of the flex row (the <form>
-    # posting it sits in between), so the row's align-items:stretch stops
-    # at the form and the button needs w-full of its own to match the
-    # full-width Edit link beside it below sm.
     client, user_admin = make_client()
     a = user_admin.create({"email": "a@example.com"})
     response = client.get(f"/admin/users/{a.id}")
@@ -224,10 +211,6 @@ def test_detail_record_action_buttons_stretch_while_the_bar_is_stacked():
 
 
 def test_form_error_swap_targets_the_wrapper_not_the_inner_form():
-    """A validation error re-renders the whole form wrapper, so the swap
-    has to replace the wrapper. It used to target the inner <form> with
-    outerHTML, which nested a fresh wrapper inside the old one on every
-    failed save -- duplicating the inline sections and the action bar."""
     client, _ = make_client()
 
     page = client.get("/admin/users/create").text
@@ -238,18 +221,12 @@ def test_form_error_swap_targets_the_wrapper_not_the_inner_form():
     error = client.post(
         "/admin/users/create", data={"email": ""}, headers={"HX-Request": "true", **csrf(client)}
     ).text
-    # The response must be exactly one wrapper -- the element the swap
-    # replaces -- so re-rendering it can never nest.
     assert error.count('id="resource-form-wrapper"') == 1
     assert error.lstrip().startswith('<div id="resource-form-wrapper"')
     assert error.count("Save and continue editing") == 1
 
 
 def test_delete_button_only_appears_while_editing():
-    """Delete belongs to the edit form only: there is nothing to delete
-    while creating, and the detail page deliberately no longer offers
-    it, so looking at a record can't put a destructive action one click
-    away."""
     client, user_admin = make_client()
     a = user_admin.create({"email": "a@example.com"})
     delete_href = f"/admin/users/{a.id}/delete"
@@ -266,9 +243,6 @@ def test_delete_button_only_appears_while_editing():
 
 
 def test_delete_is_separated_from_the_save_buttons():
-    """Delete sits alone on the left, Save/Cancel on the right, so the
-    destructive action is never adjacent to the one people click by
-    reflex."""
     client, user_admin = make_client()
     a = user_admin.create({"email": "a@example.com"})
 
@@ -326,10 +300,6 @@ def test_action_keeps_an_on_site_referer():
 
 
 def test_select_all_matching_acts_on_every_filtered_row_not_just_the_page():
-    # A checkbox can only reach the rows on screen, so before this an
-    # action over a filtered set of 60 from a 25-row page was impossible
-    # to express: the user ticked "all", got 25, and was told 25 records
-    # were affected. The count was honest; the intent was not.
     client, user_admin = make_client()
     for i in range(60):
         user_admin.create({"email": f"user{i}@example.com", "is_active": True})
@@ -346,13 +316,6 @@ def test_select_all_matching_acts_on_every_filtered_row_not_just_the_page():
 
 
 def test_select_all_matching_honours_the_posted_filters():
-    # "All matching" means matching what the user was looking at.
-    #
-    # The excluded record is *active* and the filter selects *inactive*
-    # ones, so acting on everything would flip it and honouring the
-    # filter leaves it alone -- the two outcomes differ, which an
-    # excluded record that already looked like the action's result could
-    # not show.
     class FilterableActionableUserAdmin(ActionableUserAdmin):
         filters = [BooleanFilter("is_active")]
 
@@ -386,10 +349,6 @@ def test_no_selection_without_the_flag_still_acts_on_nothing():
 
 
 class AsyncActionableUserAdmin(InMemoryUserAdmin):
-    """An action that is itself a coroutine function -- the shape a method
-    calling an async HTTP client (e.g. a "sync with FRSI" action) actually
-    takes."""
-
     @action(confirm="Deactivate selected users?")
     async def deactivate(self, objects: Sequence[User], principal: Principal | None) -> str | None:
         import asyncio

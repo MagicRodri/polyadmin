@@ -1,5 +1,3 @@
-"""Per-request locale resolution and the language switcher's route."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -22,8 +20,7 @@ _UNSET = object()
 
 
 def cached_principal(admin: Any, request: Request) -> Any:
-    """Authenticate at most once per request: resolving the locale may
-    already have, to hand a locale_resolver the principal."""
+    # Resolving the locale may already have asked.
     if admin.authenticator is None:
         return None
     cached = getattr(request.state, "principal_cache", _UNSET)
@@ -34,16 +31,7 @@ def cached_principal(admin: Any, request: Request) -> Any:
 
 
 async def acached_principal(admin: Any, request: Request) -> Any:
-    """Async counterpart of cached_principal, for an Authenticator whose
-    authenticate() is a coroutine function.
-
-    Shares the same request.state.principal_cache slot as cached_principal,
-    so whichever one runs first for a given request caches the answer for
-    the other. cached_principal itself is untouched: it is still what the
-    locale_resolver path uses (see resolve_request_locale below), which
-    runs outside any event loop and cannot await -- combining an async
-    Authenticator with a configured locale_resolver is unsupported.
-    """
+    # Shares principal_cache with cached_principal, so whichever runs first answers for both.
     if admin.authenticator is None:
         return None
     cached = getattr(request.state, "principal_cache", _UNSET)
@@ -54,16 +42,11 @@ async def acached_principal(admin: Any, request: Request) -> Any:
 
 
 def switcher_on(admin: Any, i18n: I18n) -> bool:
-    """Whether the language switcher (and its route) is on: enabled, and
-    more than one locale to choose from."""
     return bool(admin.locale_switcher) and len(i18n.supported) > 1
 
 
 def resolve_request_locale(admin: Any, i18n: I18n, request: Request) -> str:
-    """The request's locale. The admin_locale cookie counts only while the
-    switcher is on: with it off nothing in the admin can change the
-    cookie, so a leftover one must not override the resolver or the
-    browser."""
+    # The cookie counts only while the switcher is on; otherwise nothing could change it.
     resolver = None
     if admin.locale_resolver is not None:
 
@@ -75,13 +58,7 @@ def resolve_request_locale(admin: Any, i18n: I18n, request: Request) -> str:
 
 
 def make_admin_route(admin: Any, base_path: str, i18n: I18n, renderer: Any) -> type[APIRoute]:
-    """The route class for one mounted admin: the locale is resolved and
-    installed first, then CSRF runs, so even its failure page is localised.
-
-    A route class, like CSRF's, rather than a dependency: it wraps the
-    handler's whole execution, so the context variable is set for the
-    handler and everything it calls, and reset afterwards.
-    """
+    # A route class, not a dependency, so the context variable is set for the handler's whole execution.
     csrf_route = make_csrf_route(admin, base_path)
 
     class AdminRoute(csrf_route):
@@ -101,14 +78,9 @@ def make_admin_route(admin: Any, base_path: str, i18n: I18n, renderer: Any) -> t
 
 
 def build_locale_handler(i18n: I18n, base_path: str) -> Callable:
-    """POST {base}/locale: store the switcher's choice, go back.
-
-    An unsupported value is ignored rather than refused: the redirect is
-    the same either way, and there is nothing to explain."""
-
+    # Unsupported values are ignored: the redirect is the same either way.
     async def handler(request: Request) -> Response:
         form = await request.form()
-        # The fallback is the admin root: "/" when mounted at the site root.
         root = base_path or "/"
         target = safe_redirect_path(request.headers.get("referer"), request.url.netloc, base_path, root)
         response = redirect(request, target)

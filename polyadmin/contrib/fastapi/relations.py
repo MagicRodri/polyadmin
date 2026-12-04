@@ -1,5 +1,3 @@
-"""Relation-aware helpers for the FastAPI adapter."""
-
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -28,10 +26,7 @@ def _relation_fields(
 def compute_relation_permissions(
     admin: Admin, principal: Any, model_admin: ModelAdmin, names: list[str]
 ) -> dict[str, bool]:
-    """Whether the current principal may view each relation target
-    referenced by `names` -- the admin must not link to an
-    object the principal isn't authorized to see.
-    """
+    # The admin must not link to an object the principal may not see.
     result: dict[str, bool] = {}
     for _, _, relation in _relation_fields(model_admin, names):
         if relation.target in result:
@@ -55,17 +50,6 @@ def compute_relation_permissions(
 async def compute_relation_options(
     admin: Admin, model_admin: ModelAdmin, obj: Any = None
 ) -> dict[str, dict[str, Any]]:
-    """Selectable options for each relation field in `model_admin.form_fields`.
-
-    For a field listed in `model_admin.autocomplete_fields`, this skips
-    loading the target's queryset entirely and only resolves the
-    current selection's own label -- the rest of the options are
-    fetched on demand from the /lookup route as the user
-    types, via components/ui/field.html's combobox. Every other relation
-    field keeps populating a same-page <select> from the target's full
-    unfiltered queryset, gated only by its static `can_view` -- coarser
-    than `compute_relation_permissions`, fine for a same-page selector.
-    """
     autocomplete_names = set(model_admin.autocomplete_fields)
     result: dict[str, dict[str, Any]] = {}
     for name, field, relation in _relation_fields(
@@ -98,10 +82,7 @@ async def compute_relation_options(
             }
             continue
 
-        # unlimited: a non-autocomplete relation renders every choice
-        # inline, which is exactly what this widget is for. Going through
-        # alist_objects means a list_page target, or one with async hooks,
-        # answers this from its own data source like every other list query.
+        # unlimited: a non-autocomplete relation renders every choice inline.
         related_objects, _ = await alist_objects(target_admin, ListRequest(unlimited=True))
         options = [
             (target_admin.get_pk(related), display_field.get_value(related))
@@ -129,23 +110,7 @@ async def compute_relation_options(
 async def relation_filter_choices(
     admin: Admin, principal: Any, model_admin: ModelAdmin, field: Any
 ) -> list[dict[str, str]] | None:
-    """A relation filter's choice list: every record of the target
-    ModelAdmin, as {"value", "label"} pairs.
-
-    None when the principal may not view the target. The caller drops the
-    filter entirely in that case -- an empty filter group reads as a
-    broken control, and a reader who may not see organizations should not
-    be told they exist. This is the principal-aware check, not
-    compute_relation_options' coarser can_view: a filter offers records by
-    name, so it has to answer to the same authorizer the target's own list
-    does.
-
-    The queryset is loaded whole and uncapped, exactly as
-    compute_relation_options already does for a non-autocomplete relation
-    <select>. autocomplete_fields is the answer to a large target, and it
-    is the same answer in both places; a cap here and not there would have
-    the panel and the form disagree about the same relation.
-    """
+    # None means the caller drops the filter: an empty filter group reads as a broken control.
     relation = getattr(field, "relation", None)
     if relation is None:
         return None
@@ -175,21 +140,6 @@ async def relation_filter_choices_for(
     filters: dict[str, str] | None = None,
     base_path: str = "/admin",
 ) -> dict[str, dict[str, Any] | None]:
-    """What each relation-kind filter needs but cannot supply itself,
-    keyed by filter name. A None value means "the principal may not view
-    this target, drop the filter".
-
-    Each entry is {"choices": [...], "combobox": {...} | None}: a relation
-    in `autocomplete_fields` gets the combobox and no choices, because the
-    point of that declaration is never loading the target's queryset into
-    the page; every other relation gets the link list.
-
-    Computed here and passed into `list_context` rather than resolved
-    inside it: core must not import the adapter (core/page.py), and this
-    needs the adapter's relation-permission check. That is the same
-    arrangement `delete_selected_context` already uses for its
-    permission-checked item list.
-    """
     filters = filters or {}
     sourced: dict[str, dict[str, Any] | None] = {}
     for filt in model_admin.filters:
@@ -219,10 +169,6 @@ async def relation_filter_choices_for(
 def relation_filter_target_is_viewable(
     admin: Admin, principal: Any, model_admin: ModelAdmin, field: Any
 ) -> bool:
-    """Whether the principal may view a relation filter's target, without
-    loading any of it. The combobox path needs the permission answer but
-    not the records.
-    """
     relation = getattr(field, "relation", None)
     if relation is None:
         return False
@@ -233,12 +179,6 @@ def relation_filter_target_is_viewable(
 async def relation_filter_combobox(
     admin: Admin, principal: Any, model_admin: ModelAdmin, field: Any, current: str, base_path: str
 ) -> dict[str, str]:
-    """What the panel's combobox needs for a relation filter: the target's
-    lookup route, and the label of whatever is currently selected. It
-    loads no queryset -- that is the whole point of autocomplete_fields.
-
-    `current` is the filter's raw value, which is the target's primary key.
-    """
     relation = field.relation
     result = {
         "lookup_url": f"{base_path}/{relation.target}/lookup",
@@ -250,8 +190,7 @@ async def relation_filter_combobox(
     target_admin = admin.get_model_admin(relation.target)
     if target_admin is None:
         return result
-    # One object, not the queryset: the trigger has to show what is
-    # selected or the reader cannot tell what they are filtering by.
+    # The trigger must show what is selected.
     related = await maybe_await(target_admin.get_object(current))
     if related is None:
         return result

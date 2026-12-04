@@ -1,9 +1,3 @@
-"""The delete preview on the delete page, and its enforcement (docs/deletes.md).
-
-The msgids carry a straight apostrophe and autoescape turns it into
-"&#39;", which the browser shows as "'"; the assertions match the markup.
-"""
-
 from dataclasses import dataclass
 
 from fastapi import FastAPI
@@ -25,7 +19,7 @@ class Note:
 
 
 class NoteAdmin(InMemoryUserAdmin):
-    model = Note  # verbose name "Note", slug "notes"
+    model = Note
 
 
 class PreviewUserAdmin(InMemoryUserAdmin):
@@ -139,7 +133,6 @@ def test_blocked_htmx_delete_redirects_to_the_delete_page():
 def test_list_row_delete_links_to_the_page_only_when_previewing():
     client, _, _ = make(protected_invoices)
     page = client.get("/admin/users").text
-    # Both forms carry the list they came from -- preserve_filters.
     assert 'href="/admin/users/1/delete?_list=' in page and 'hx-delete="/admin/users/1/delete?_list=' not in page
     plain = TestClient(_plain_app()).get("/admin/users").text
     assert 'hx-delete="/admin/users/1/delete?_list=' in plain

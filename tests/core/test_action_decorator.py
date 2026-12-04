@@ -1,5 +1,3 @@
-"""@action: declaring actions as ModelAdmin methods."""
-
 import asyncio
 from collections.abc import Sequence
 

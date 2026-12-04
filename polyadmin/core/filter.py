@@ -1,5 +1,3 @@
-"""Filter: a list-view constraint the user can toggle."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -18,7 +16,6 @@ class Filter:
         self.label = label or name.replace("_", " ").title()
 
     def choices_with_labels(self) -> list[tuple[str, str]]:
-        """(value, label) pairs for a <select>, "" always meaning "no filter"."""
         raise NotImplementedError
 
     def apply(self, objects: list[Any], raw_value: str, model_admin: Any) -> list[Any]:
@@ -68,28 +65,17 @@ class ChoiceFilter(Filter):
         return [obj for obj in objects if str(field.get_value(obj)) == raw_value]
 
 
-# The adapter supplies the choices, from the target ModelAdmin --
-# choices_with_labels cannot, because it reaches neither the registry nor
-# the principal.
 FILTER_KIND_RELATION = "relation"
-# The filter's own choices are presets, and the panel adds two date inputs
-# below them.
 FILTER_KIND_DATE_RANGE = "daterange"
 
-# The empty filter's values. Stable strings, because they end up in URLs.
 EMPTY_FILTER_EMPTY = "empty"
 EMPTY_FILTER_NOT_EMPTY = "notempty"
 
 
 def is_empty_value(value: Any) -> bool:
-    """Whether a field's value counts as empty: unset or blank, never
-    merely zero. None, "", an empty collection and a zero datetime are
-    empty; 0, False and "0" are values somebody chose, and are not.
-    """
     if value is None:
         return True
-    # Before the length checks below, because False is not empty and bool
-    # is a subclass of int.
+    # Before the length checks: bool is a subclass of int, and False is not empty.
     if isinstance(value, bool | int | float):
         return False
     if isinstance(value, datetime):
@@ -102,11 +88,6 @@ def is_empty_value(value: Any) -> bool:
 
 
 class EmptyFilter(Filter):
-    """Splits a list on whether a field has a value at all. It applies to
-    relation fields too -- "organization is empty" is the case that earns
-    it -- where a `many` relation is empty when it has no members.
-    """
-
     def choices_with_labels(self) -> list[tuple[str, str]]:
         return [
             ("", N_("All")),
@@ -120,7 +101,6 @@ class EmptyFilter(Filter):
         elif raw_value == EMPTY_FILTER_NOT_EMPTY:
             want_empty = False
         else:
-            # "" and anything crafted narrow nothing.
             return objects
         try:
             field = model_admin.get_field(self.name)
@@ -131,27 +111,20 @@ class EmptyFilter(Filter):
         ]
 
 
-# The date filter's values. Stable strings, because they end up in URLs.
 DATE_FILTER_TODAY = "today"
 DATE_FILTER_PAST_7_DAYS = "7d"
 DATE_FILTER_THIS_MONTH = "month"
 DATE_FILTER_THIS_YEAR = "year"
 
-# The date format a custom range uses, in the URL and in the panel's two
-# inputs. It is what <input type="date"> posts, so the form needs no
-# reformatting.
 DATE_FILTER_RANGE_FORMAT = "%Y-%m-%d"
 
 
 def date_filter_range(raw_value: str, now: datetime) -> tuple[date, date] | None:
-    """The half-open window [from, to) a value means, relative to now. None
-    for "" and for anything unrecognised, so a crafted URL narrows nothing
-    rather than failing."""
     day = now.date()
     if raw_value == DATE_FILTER_TODAY:
         return day, day + timedelta(days=1)
     if raw_value == DATE_FILTER_PAST_7_DAYS:
-        # Inclusive of today, so "past 7 days" counts seven days, not eight.
+        # Inclusive of today, so "past 7 days" counts seven days.
         return day - timedelta(days=6), day + timedelta(days=1)
     if raw_value == DATE_FILTER_THIS_MONTH:
         start = day.replace(day=1)
@@ -161,21 +134,14 @@ def date_filter_range(raw_value: str, now: datetime) -> tuple[date, date] | None
             year=day.year + 1, month=1, day=1
         )
 
-    # Not a preset, so try a custom range: "<from>:<to>", each YYYY-MM-DD.
-    # It is inclusive of both endpoints, because that is what "from X to
-    # Y" means to a reader, and is converted here to the same half-open
-    # window the presets produce.
+    # Custom range "<from>:<to>", inclusive of both ends.
     start_text, separator, end_text = raw_value.partition(":")
-    # An empty start is rejected: "through today" has a natural
-    # resolution, "since the beginning of time" does not.
+    # "Since the beginning of time" has no natural resolution.
     if not separator or not start_text:
         return None
     try:
         start = datetime.strptime(start_text, DATE_FILTER_RANGE_FORMAT).date()  # noqa: DTZ007
-        # An empty end means "through today", resolved here rather than in
-        # the panel: the form posts the blank when scripting is off, and a
-        # value the parser rejected would break the one path the panel's
-        # links exist to protect.
+        # Resolved here because the form posts a blank end when scripting is off.
         end = (
             datetime.strptime(end_text, DATE_FILTER_RANGE_FORMAT).date()  # noqa: DTZ007
             if end_text
@@ -189,10 +155,6 @@ def date_filter_range(raw_value: str, now: datetime) -> tuple[date, date] | None
 
 
 def date_filter_range_values(raw_value: str) -> tuple[str, str] | None:
-    """The two strings a custom range carries, so the panel can prefill its
-    inputs. Parses nothing: None for a preset and for anything without a
-    separator.
-    """
     start_text, separator, end_text = raw_value.partition(":")
     if not separator or not start_text:
         return None
@@ -200,19 +162,6 @@ def date_filter_range_values(raw_value: str) -> tuple[str, str] | None:
 
 
 class DateFilter(Filter):
-    """Narrows a list to a window around today: the presets a reader actually
-    asks for ("what came in this week?"), rather than two date boxes to fill
-    in. Declared like any other filter -- filters = [DateFilter("founded")] --
-    and so it renders in the same filter panel and rides in the same
-    ListRequest, which means exports and delete_selected narrow with it.
-
-    A `list_page` implementation reads the raw value and resolves it in its
-    own query; `date_filter_range` turns a value into the same window this
-    applies in memory, so the two cannot drift.
-    """
-
-    # Its own choices are the presets; the panel draws two date inputs
-    # below them.
     control_kind: ClassVar[str] = FILTER_KIND_DATE_RANGE
 
     def choices_with_labels(self) -> list[tuple[str, str]]:
@@ -236,8 +185,7 @@ class DateFilter(Filter):
         kept = []
         for obj in objects:
             value = field.get_value(obj)
-            # Compared as a date: a datetime's clock time must not decide
-            # whether it falls in "today".
+            # Compared as dates so clock time cannot decide "today".
             if isinstance(value, datetime):
                 value = value.date()
             if isinstance(value, date) and start <= value < end:
@@ -246,15 +194,6 @@ class DateFilter(Filter):
 
 
 class RelationFilter(Filter):
-    """Narrows a list to rows pointing at one related record. The URL
-    carries the target's primary key, so a filtered list is a link like
-    any other.
-
-    Its choices come from the adapter, not from here: choices_with_labels
-    reaches neither the registry nor the principal, and a filter must not
-    offer records from a target the reader may not view.
-    """
-
     control_kind: ClassVar[str] = FILTER_KIND_RELATION
 
     def __init__(
@@ -265,11 +204,6 @@ class RelationFilter(Filter):
         related_pk: Callable[[Any], Any] | None = None,
     ):
         super().__init__(name, label=label)
-        # Resolves the related object's primary key. Defaults to the lookup
-        # ModelAdmin.get_pk uses. Set it when the target declares its own:
-        # apply receives the parent ModelAdmin, not the registry, and
-        # Relation.target is a slug, so core cannot call the target's
-        # get_pk for you.
         self.related_pk = related_pk
 
     def choices_with_labels(self) -> list[tuple[str, str]]:

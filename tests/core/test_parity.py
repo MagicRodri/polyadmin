@@ -1,6 +1,3 @@
-"""The small parity batch's core rules: slugify, the date drill-down,
-sortable_by and list_display_links (docs/lists.md)."""
-
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -92,7 +89,6 @@ def test_date_filter_offers_its_presets():
     ("raw", "start", "end"),
     [
         ("today", date(2026, 9, 16), date(2026, 9, 17)),
-        # Inclusive of today, so seven days, not eight.
         ("7d", date(2026, 9, 10), date(2026, 9, 17)),
         ("month", date(2026, 9, 1), date(2026, 10, 1)),
         ("year", date(2026, 1, 1), date(2027, 1, 1)),
@@ -109,16 +105,12 @@ def test_an_unknown_date_filter_value_narrows_nothing(raw):
 
 
 def test_date_filter_compares_by_date_not_clock_time():
-    """Every fixture row is at 10:00; the clock time must not decide
-    whether a row falls inside the window."""
     kept = DateFilter("created").apply(posts(), "year", DatedPostAdmin())
     assert len(kept) <= len(posts())
 
 
 def test_date_filter_is_declared_like_any_other():
     admin = DatedPostAdmin()
-    # It registers with no special-casing, and the pipeline finds it by
-    # name in the same filters mapping every other filter uses.
     Admin(model_admins=[admin])
     assert [f.name for f in admin.filters] == ["created"]
 
@@ -146,7 +138,6 @@ def test_ordering_naming_a_non_sortable_column_is_dropped():
         ordering = "id"
 
     admin = Restricted()
-    # Both directions, since "-created" carries its sign separately.
     for value in ("created", "-created"):
         assert apply_defaults(admin, ListRequest(ordering=value)).ordering == "id"
     assert apply_defaults(admin, ListRequest(ordering="-title")).ordering == "-title"

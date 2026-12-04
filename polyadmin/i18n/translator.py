@@ -1,5 +1,3 @@
-"""The Translator: framework and host strings, keyed by the English text."""
-
 from __future__ import annotations
 
 import gettext as _stdlib
@@ -30,16 +28,7 @@ def _catalog_locales(localedir: Path, domain: str) -> set[str]:
 
 
 class GettextTranslator:
-    """The default Translator: gettext catalogs, host ahead of framework.
-
-    `catalogs` are (localedir, domain) pairs layered over the framework's
-    own: a later entry overrides an earlier one with the same msgid, and
-    every host catalog overrides the framework's, so a host can translate
-    its strings and reword ours.
-    """
-
     def __init__(self, catalogs: Iterable[tuple[str | Path, str]] = ()) -> None:
-        # Lookup order: the last host catalog first, the framework's last.
         sources = [(Path(localedir), domain) for localedir, domain in catalogs][::-1]
         sources.append((FRAMEWORK_LOCALE_DIR, DOMAIN))
         found = {DEFAULT_LOCALE}
@@ -81,8 +70,6 @@ _ACCENTS = str.maketrans("aeiouycnszAEIOUYCNSZ", "àéîöüýçñšžÀÉÎÖÜ
 
 
 def pseudo(text: str) -> str:
-    """Accent a string's letters and bracket it -- "Save" becomes "[Šàvé]" --
-    leaving %-placeholders intact so the result still formats."""
     out, last = ["["], 0
     for match in _PLACEHOLDER.finditer(text):
         out.append(text[last : match.start()].translate(_ACCENTS))
@@ -94,14 +81,10 @@ def pseudo(text: str) -> str:
 
 
 def _is_pseudo(text: str) -> bool:
-    """Whether text already looks like pseudo()'s output -- bracketed
-    top to bottom, not merely containing a bracketed run somewhere."""
     return len(text) >= 2 and text.startswith("[") and text.endswith("]")
 
 
 class PseudoTranslator:
-    """Wraps another Translator, rewriting PSEUDO_LOCALE only."""
-
     def __init__(self, inner: Translator) -> None:
         self._inner = inner
 
@@ -109,10 +92,7 @@ class PseudoTranslator:
         if locale != PSEUDO_LOCALE:
             return self._inner.gettext(locale, message)
         if _is_pseudo(message):
-            # Already pseudo-translated -- an adapter re-translating a
-            # host string returned from code (an action's message
-            # becoming a flash, a rendered validation error). Wrapping
-            # it again would double-bracket it.
+            # Already pseudo-translated; wrapping it again would double-bracket it.
             return message
         return pseudo(self._inner.gettext(DEFAULT_LOCALE, message)) if message else message
 

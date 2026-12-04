@@ -1,36 +1,11 @@
 {% from "admin/components/icons.html" import icon %}
-{# Select, ported from shadcn/ui -- a styled trigger and listbox for a
-   static choice list. A hidden input carries the posted value, so the
-   model layer never has to know it came from anything but a plain
-   <select>; Alpine owns only open/close and which option is shown as
-   the label.
-
-   Not used for manytomany, which keeps its native <select multiple>.
-
-   Args:
-     name         form field name
-     options      [(value, label), ...]
-     selected     the currently selected value, compared with `==`
-                  against each option's value
-     placeholder  shown when nothing is selected
-     disabled     bool
-     searchable   a search box at the top of the open list that narrows
-                  the options by label, for a long list #}
 {% macro select(name, options, selected=none, placeholder=_("Select…"), disabled=false, compact=false, searchable=false) %}
 {% set selected_label = namespace(value=none) %}
 {% for value, label in options %}
 {% if value == selected %}{% set selected_label.value = label %}{% endif %}
 {% endfor %}
-{# The initial label rides in as a data attribute and is read back with
-   $el.dataset, never interpolated into the x-data expression: tojson
-   emits a raw double quote, which closed this attribute early and left
-   Alpine parsing a truncated expression, so every select on the page
-   failed to initialise. #}
-{# Focus stays on the trigger and the arrow keys move a highlight it
-   reports through aria-activedescendant, rather than moving real focus
-   into the list. That means one focusable element instead of one per
-   option, so the options are tabindex="-1" and Tab leaves the control
-   rather than walking every choice. #}
+{# Read from data-label, never interpolated into x-data: tojson's raw quote closed the attribute early. #}
+{# One focusable element, so the options stay out of the tab order. #}
 <div class="{{ ui('combobox') }}" data-label="{{ selected_label.value or placeholder }}"
      x-data="adminSelect()" x-init="hydrate()" x-id="['select-option', 'select-listbox']"
      @keydown.escape="closeToTrigger()" @click.outside="$refs.options.contains($event.target) || close()">
@@ -50,9 +25,7 @@
     <span x-text="label" class="truncate text-left"></span>
     {{ icon("chevron-down", "w-3.5 h-3.5 shrink-0 text-muted-foreground") }}
   </button>
-  {# Portalled to <body>, as Radix does -- see the relation combobox in
-     ui/field.html. A select in a table cell is the case that needs it:
-     the row clips anything taller than itself. #}
+  {# Portalled to <body>: a table row clips anything taller than itself. #}
   <template x-teleport="body">
   <div x-show="open" x-cloak role="listbox" :id="$id('select-listbox')" x-ref="options"
        x-anchor.bottom-start.offset.4="$refs.trigger"
@@ -92,24 +65,18 @@
 
 {% macro select_script() %}
 <script>
-  // Idempotent global, same pattern as window.adminMultiSelect and
-  // window.adminCalendar -- a form may hold several selects, but only
-  // the first copy defines the factory.
+  // Idempotent global: only the first included copy defines the factory.
   window.adminSelect = window.adminSelect || function () {
-    // Single space-free class, added and removed with classList (see
-    // ui("combobox", "item-active")) rather than an x-bind, because the
-    // options are server-rendered in a Jinja loop, not an x-for.
+    // classList, not x-bind: the options are server-rendered in a template loop.
     var ACTIVE = "{{ ui('combobox', 'item-active') }}";
     return {
       open: false,
       label: "",
-      // Mirrors the hidden input so aria-selected can be bound; the
-      // input stays the source of truth for what actually posts.
+      // The hidden input stays the source of truth for what posts.
       value: "",
       activeEl: null,
       activeId: "",
-      // The searchable variant's query; options it rules out are hidden
-      // with an inline display, which outranks the item's own class.
+      // Hidden with an inline display, which outranks the item's own class.
       query: "",
 
       hydrate() {
@@ -136,8 +103,6 @@
         this.setActive(this.optionEls()[0]);
       },
 
-      // Opening the searchable variant starts from an empty query with the
-      // cursor in the search box.
       opened() {
         if (this.$refs.search) {
           this.query = "";
@@ -160,8 +125,6 @@
 
       clearActive() { this.setActive(null); },
 
-      // Opening highlights whatever is already chosen, so the arrow
-      // keys continue from the current value rather than the top.
       syncActive() {
         var self = this;
         var opts = this.optionEls();
@@ -175,9 +138,7 @@
 
       close() { this.open = false; this.clearActive(); },
 
-      // Escape and choosing both return focus to the trigger -- it is
-      // the only focusable part of the control, so without this the
-      // focus ring would be left on nothing.
+      // Return focus to the trigger, the control's only focusable part.
       closeToTrigger() { var wasOpen = this.open; this.close(); if (wasOpen) this.$refs.trigger.focus(); },
 
       openAndMove(delta) {

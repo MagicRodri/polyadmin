@@ -15,8 +15,7 @@ def factory(tmp_path):
 
 
 class DeprecatingSession(AsyncSession):
-    """Stands in for sqlmodel's AsyncSession, whose execute() warns."""
-
+    # Stands in for sqlmodel's AsyncSession, whose execute() warns.
     async def execute(self, *args, **kwargs):
         warnings.warn("use exec()", DeprecationWarning, stacklevel=2)
         return await super().execute(*args, **kwargs)
@@ -34,8 +33,7 @@ def test_queries_bypass_a_subclass_execute_override(factory):
 
 
 class OverflowingSession(AsyncSession):
-    """What asyncpg does with a pk outside int4."""
-
+    # What asyncpg does with a pk outside int4.
     async def get(self, *args, **kwargs):
         raise DataError("SELECT", {}, Exception("value out of int32 range"))
 

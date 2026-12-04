@@ -1,11 +1,3 @@
-"""In-memory pagination for the list view.
-
-This paginates an already-materialized sequence. Once the query
-pipeline lands, ORM/repository integrations will typically
-paginate at the query level instead and only use `Page` as the result
-shape.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -24,7 +16,7 @@ class Page:
     def num_pages(self) -> int:
         if self.page_size <= 0 or self.total_count <= 0:
             return 1
-        return -(-self.total_count // self.page_size)  # ceil division
+        return -(-self.total_count // self.page_size)
 
     @property
     def has_previous(self) -> bool:
@@ -44,11 +36,6 @@ class Page:
 
 
 def page_of(items: Sequence[Any], total: int, list_request: Any) -> Page:
-    """Build the result shape around an already-windowed slice -- for a
-    data source that did its own LIMIT/OFFSET and reported the total
-    separately. `paginate` is the in-memory equivalent, which slices and
-    counts for you.
-    """
     page = max(list_request.page or 1, 1)
     page_size = list_request.page_size if (list_request.page_size or 0) >= 1 else 25
     if getattr(list_request, "unlimited", False):

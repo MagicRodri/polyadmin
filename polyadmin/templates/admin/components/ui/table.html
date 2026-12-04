@@ -1,32 +1,6 @@
 {% from "admin/components/field.html" import render_field_value with context %}
 {% from "admin/components/icons.html" import icon %}
-{# Table, ported from shadcn/ui: a bordered card wrapping a
-   `w-full caption-bottom text-sm` table, muted uppercase headers, and
-   rows that highlight on hover. Class strings come from ui('table', ...)
-   so the dashboard's Table widget and tabular inlines match this one.
-
-   Included, not a macro, so it shares list_content.html's ambient
-   context (rows, list_display, model_admin, ordering, actions,
-   permissions, base_path, reorderable).
-
-   Row actions are one dropdown trigger rather than a row of icon
-   buttons. Built inline instead of through a shared dropdown-menu
-   partial: Delete needs hx-delete/hx-confirm on an item, which a
-   data-only item list cannot express.
-
-   Reorderable drag-and-drop is visual only: SortableJS reorders the
-   <tr> elements with no onEnd handler and nothing hydrated from a data
-   attribute, so there is no state to keep in sync and the next sort,
-   search, page, or reload simply re-renders the server's real order.
-   That is also why x-init sits on <tbody> with no x-data: htmx's
-   outerHTML swap replaces this whole component, and Alpine re-runs
-   x-init on what it discovers, so the drag survives a swap for
-   free. #}
-{# selectAll state lives here, not on the bulk-actions form: the header
-   checkbox is inside this table and the form is a sibling in the
-   toolbar (linked by the HTML form= attribute), so Alpine state cannot
-   span them. The form's hidden flag is written imperatively for the
-   same reason. #}
+{# Here, not on the bulk-actions form: the form is a sibling, and Alpine state cannot span them. #}
 <div class="{{ ui('table', 'wrapper') }}"
      x-data="{
        pageTicked: false,
@@ -45,7 +19,6 @@
        },
      }">
   {% if actions %}
-  {# Only worth offering when there is more to select than is on screen. #}
   <div x-show="pageTicked && total > onPage" x-cloak class="{{ ui('table', 'select-all') }}">
     <span x-show="!allMatching">
       {{ ngettext("The %(num)d on this page is selected.", "All %(num)d on this page are selected.", rows|length) }}
@@ -77,17 +50,12 @@
                  class="{{ ui('checkbox') }}">
         </th>
         {% endif %}
-        {# The header is a dropdown offering Asc/Desc explicitly rather
-           than a link that cycles: with a cycling link you cannot tell
-           what a click will do until you try it. Both choices are real
-           hrefs, so sorting works with JS off. #}
+        {# Explicit Asc/Desc rather than a cycling link; both are real hrefs, so sorting works with JS off. #}
         {% for name in list_display %}
         {% set sorted_by = sort_controls[name] %}
         <th scope="col" class="{{ ui('table', 'th') }}"
             {% if sorted_by.direction == "asc" %}aria-sort="ascending"{% elif sorted_by.direction == "desc" %}aria-sort="descending"{% endif %}>
           {% if not sorted_by.sortable %}
-          {# Outside sortable_by: a plain label, with no menu and no sort
-             URLs to hand-type either -- the server drops them. #}
           <span class="inline-flex h-8 items-center">{{ _(model_admin.get_field(name).label) }}</span>
           {% else %}
           <div class="relative inline-flex" x-data="{ open: false }"
@@ -151,9 +119,7 @@
         {% for name in list_display %}
         <td class="{{ ui('table', 'cell') }}">
           {% set rendered = render_field_value(model_admin.get_field(name), row.cells[name], model_admin.get_empty_value()) %}
-          {#- A cell named by list_display_links links to the record, unless it
-              already contains an anchor -- a relation, chiefly. Nesting <a> in
-              <a> is invalid HTML that browsers silently restructure. -#}
+          {# Nesting <a> in <a> is invalid HTML that browsers silently restructure. #}
           {% if permissions.can_view and name in linked_columns and "<a " not in rendered %}
           <a href="{{ base_path }}/{{ model_admin.get_slug() }}/{{ row.pk }}{{ list_query }}" class="{{ ui('text', 'link') }}">{{ rendered }}</a>
           {%- else %}{{ rendered }}{% endif %}
@@ -191,8 +157,6 @@
               {% endif %}
               {% if permissions.can_delete %}
               {% if previews_deletes %}
-              {# A previewing resource has something to say before the
-                 delete, so the row leads to the page that says it. #}
               <a
                 href="{{ base_path }}/{{ model_admin.get_slug() }}/{{ row.pk }}/delete{{ list_query }}"
                 role="menuitem"

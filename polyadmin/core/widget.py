@@ -1,11 +1,3 @@
-"""Widget: a single dashboard tile.
-
-Each type computes its own data via `get_data()` and names the template that
-renders it, so a custom widget is a subclass pointing `template` at its own
-file -- no framework change required. Every widget takes either a static value
-or a `get_*` callable, so an application can wire in live data without the
-widget caring where it came from.
-"""
 from __future__ import annotations
 
 import inspect
@@ -19,16 +11,12 @@ from polyadmin.i18n import gettext
 
 
 class WidgetUnavailable(Exception):
-    """Raised by a widget's data function to show its unavailable state with
-    `message`, e.g. when the service behind it is down."""
-
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
 
 
 def takes_context(fn: Callable[..., Any]) -> bool:
-    """Whether `fn` accepts a positional argument, i.e. wants the context."""
     try:
         parameters = inspect.signature(fn).parameters.values()
     except (TypeError, ValueError):
@@ -73,12 +61,9 @@ class Widget:
         self.size = size
         self.permission = permission
         self.key = key or slugify(title)
-        # None reloads on every filter; an empty list on none.
         self.depends_on = None if depends_on is None else list(depends_on)
         self.description = description
         self.empty_text = empty_text
-        # "top" renders above the filter bar, full width and without the
-        # card's header -- a summary row rather than one more card.
         self.placement = placement
 
     def get_data(self) -> Any:
@@ -94,14 +79,10 @@ class Widget:
 
     @property
     def lazy(self) -> bool:
-        """Loaded from its fragment route rather than rendered with the page:
-        its data needs the request's context or has to be awaited."""
         return inspect.iscoroutinefunction(self.get_data) or takes_context(self.get_data)
 
 
 class Metric(Widget):
-    """A single headline number, e.g. "1,204 users"."""
-
     template = "admin/widgets/metric.html"
 
     def __init__(
@@ -117,15 +98,6 @@ class Metric(Widget):
 
 
 class Stat(Widget):
-    """A headline number paired with its change against the previous period.
-    Metric answers "what is it now?"; Stat also answers "which way is it
-    moving?".
-
-    `delta` is the signed percentage change. Up is assumed good; for an
-    inverted metric such as an error rate, negate the delta and say so in the
-    title.
-    """
-
     template = "admin/widgets/stat.html"
 
     def __init__(
@@ -146,16 +118,11 @@ class Stat(Widget):
         value, delta = (
             self._get_stat() if self._get_stat is not None else (self._value, self._delta)
         )
-        # The template branches on `direction`, not the sign of `delta`,
-        # keeping the arrow and colour choice out of the markup. `delta`
-        # is reported unsigned, since the arrow carries the direction.
         direction = "up" if delta > 0 else "down" if delta < 0 else "flat"
         return {"value": value, "delta": round(abs(delta), 1), "direction": direction}
 
 
 class Progress(Widget):
-    """A value against a target, e.g. "42 / 100 tasks complete"."""
-
     template = "admin/widgets/progress.html"
 
     def __init__(
@@ -179,8 +146,6 @@ class Progress(Widget):
 
 
 class Table(Widget):
-    """Small tabular data: columns + rows (each row a dict keyed by column)."""
-
     template = "admin/widgets/table.html"
 
     def __init__(
@@ -203,9 +168,6 @@ class Table(Widget):
 
 
 class Chart(Widget):
-    """Labeled values rendered as simple CSS bars -- no charting-library
-    dependency, since the framework ships with none."""
-
     template = "admin/widgets/chart.html"
 
     def __init__(
@@ -226,19 +188,11 @@ class Chart(Widget):
         return {"series": [(label, value, round(value / maximum * 100)) for label, value in series]}
 
 
-# The qualitative palette for Donut slices, spaced around the wheel so six
-# categories stay distinguishable. They name theme.html's --chart-*
-# variables rather than literal shades, so a Donut follows the active
-# theme and is re-tuned for dark mode. No slice lands on the
-# success/warning/danger hues, so it cannot be mistaken for a status.
+# Theme variables rather than literal shades, so a Donut follows the active theme.
 _DONUT_COLORS = ("chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "chart-6")
 
 
 class Donut(Widget):
-    """A share-of-total breakdown drawn as an SVG ring with a legend, built from
-    <circle> arcs -- the same no-charting-library stance as Chart.
-    """
-
     template = "admin/widgets/donut.html"
 
     def __init__(
@@ -258,9 +212,6 @@ class Donut(Widget):
         return self._get_series is not None and _is_context_aware(self._get_series)
 
     def get_data(self, ctx: Any = None) -> Any:
-        """The ring's slices. A `get_series` that takes the context or is async
-        makes the donut load from its fragment route; the result is then a
-        coroutine the adapter awaits."""
         if self._get_series is None:
             return self._shape(list(self._series))
         series = call_with_context(self._get_series, ctx)
@@ -283,10 +234,7 @@ class Donut(Widget):
                     "label": label,
                     "value": value,
                     "percent": round(percent, 1),
-                    # A circle of circumference 100 (r=15.9155) lets
-                    # stroke-dasharray take percentages directly. 25
-                    # rotates the first slice to 12 o'clock; each later
-                    # one is pushed by its predecessors' combined share.
+                    # Circumference 100 (r=15.9155) lets stroke-dasharray take percentages; 25 starts the first slice at 12 o'clock.
                     "dash_offset": round(25 - cumulative, 4),
                     "color": _DONUT_COLORS[i % len(_DONUT_COLORS)],
                 }
@@ -296,8 +244,6 @@ class Donut(Widget):
 
 
 class Activity(Widget):
-    """A recent-activity feed: a list of short text entries."""
-
     template = "admin/widgets/activity.html"
 
     def __init__(
@@ -318,15 +264,6 @@ class Activity(Widget):
 
 
 class Timeline(Widget):
-    """A vertical feed of dated events drawn as a rail of dots. Activity's flat
-    strings suit a short "who did what" list; Timeline is for entries needing a
-    timestamp and a body of their own.
-
-    Entries are `(time, title, description)` triples. `time` arrives already
-    formatted: the widget never parses or localizes it, so the application
-    controls how its timestamps read.
-    """
-
     template = "admin/widgets/timeline.html"
 
     def __init__(
@@ -352,13 +289,7 @@ class Timeline(Widget):
 
 
 class Tabs(Widget):
-    """Several widgets stacked into one card, one visible at a time.
-
-    Panels are `(label, widget)` pairs. Tabs holds no data itself, and every
-    panel is computed on render rather than on first click, so a panel backed
-    by a slow query costs the same whether or not anyone opens it.
-    """
-
+    # Every panel is computed on render, not on first click.
     template = "admin/widgets/tabs.html"
 
     def __init__(
@@ -369,12 +300,9 @@ class Tabs(Widget):
 
     @property
     def lazy(self) -> bool:
-        """Loaded from its fragment route when any panel is."""
         return any(widget.lazy for _, widget in self.panels)
 
     def get_data(self, ctx: Any = None) -> Any:
-        # Handed to the template, which renders each panel's data through the
-        # same `{% include widget.template %}` the dashboard uses.
         if self.lazy:
             return self._aget_data(ctx)
         return {"panels": [{"label": label, "widget": widget, "data": widget.get_data()} for label, widget in self.panels]}
@@ -397,10 +325,6 @@ class Tile:
 
 
 class MetricGroup(Widget):
-    """A row of headline numbers produced by one data call -- one request to
-    a service that answers all of them, where separate Metrics would make
-    one each."""
-
     template = "admin/widgets/metric_group.html"
 
     def __init__(self, title: str, *, get_tiles: Callable[..., Any], **kwargs: Any) -> None:
@@ -424,9 +348,6 @@ class Column:
     format: str = "text"
     strong: bool = False
     empty: str | None = None
-    # (minimum, colour) pairs: a numeric value renders as a badge in the
-    # colour of the highest minimum it reaches, e.g. ((80, "success"),
-    # (50, "warning"), (0, "danger")) for a success rate.
     tones: tuple[tuple[float, str], ...] = ()
 
     def __post_init__(self) -> None:
@@ -441,17 +362,12 @@ class Column:
 
 @dataclass(frozen=True)
 class Rows:
-    """One page of a DataTable. `total` is the size of the whole result when
-    known; `totals` is a summary row shown above the first page."""
-
     items: list[dict[str, Any]]
     total: int | None = None
     totals: dict[str, Any] | None = None
 
 
 def next_offset(rows: Rows, offset: int, limit: int | None) -> int | None:
-    """Where the next page starts, or None when this was the last one. With
-    no total, a page shorter than the limit is the last."""
     if limit is None or not rows.items:
         return None
     shown = offset + len(rows.items)
@@ -461,9 +377,6 @@ def next_offset(rows: Rows, offset: int, limit: int | None) -> int | None:
 
 
 class DataTable(Widget):
-    """Rows the host fetches page by page, e.g. from another service.
-    Scrolling to the last row loads the next page."""
-
     template = "admin/widgets/data_table.html"
 
     def __init__(

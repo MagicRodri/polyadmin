@@ -31,8 +31,7 @@ class InMemoryUserAdmin(ModelAdmin):
         return list(self._store.values())
 
     def get_object(self, pk):
-        # pk arrives as a string from URL path params; coerce so lookups
-        # by int (in-process) and by str (over HTTP) both work.
+        # Path params arrive as strings; coerce so int and str lookups both work.
         try:
             return self._store.get(int(pk))
         except (TypeError, ValueError):
@@ -88,7 +87,6 @@ def test_fields_are_resolved_from_list_display_and_form_fields():
     admin = InMemoryUserAdmin()
     fields = admin.get_fields()
     assert set(fields) == {"id", "email", "is_active"}
-    # explicitly declared field is used as-is, not overwritten by the implicit default
     assert fields["is_active"].default is True
 
 
@@ -139,9 +137,6 @@ def test_validate_required_field():
 
 
 def test_fieldsets_default_to_one_unnamed_group_over_form_fields():
-    # Undeclared is the common case, and the form template renders
-    # fieldsets unconditionally -- so "no fieldsets" has to mean one
-    # group holding everything, not zero groups holding nothing.
     class A(ModelAdmin):
         model = object
         form_fields = ["email", "is_active"]
@@ -153,9 +148,6 @@ def test_fieldsets_default_to_one_unnamed_group_over_form_fields():
 
 
 def test_declared_fieldsets_become_the_forms_field_list():
-    # One source of truth: with fieldsets declared they define which
-    # fields the form has and in what order, so get_form_fields() reports
-    # the flattened list and handlers parse exactly what is rendered.
     class A(ModelAdmin):
         model = object
         form_fields = ["ignored"]
@@ -195,9 +187,6 @@ def test_readonly_fields_default_to_none():
 
 
 def test_readonly_fields_are_reported_for_both_create_and_edit():
-    # The obj parameter exists so an admin can override for the common
-    # "editable on create, frozen afterwards" case; the declarative
-    # default ignores it and applies to both.
     class A(ModelAdmin):
         model = object
         readonly_fields = ["created_at"]

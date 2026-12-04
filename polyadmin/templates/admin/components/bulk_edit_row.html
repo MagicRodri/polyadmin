@@ -1,7 +1,4 @@
 {% from "admin/components/ui/field.html" import render_form_input with context %}
-{# One bulk-edit row: the field's control behind a "Change" box. The
-   fieldset disables every control of the row while the box is unticked;
-   without JS the handler still ignores an unticked row. #}
 {% macro bulk_edit_row(field, value, errors, relation, ticked) %}
 <div class="flex items-start gap-3" x-data="{ on: {{ 'true' if ticked else 'false' }} }">
   <label class="mt-2 flex shrink-0 items-center gap-2 text-sm">

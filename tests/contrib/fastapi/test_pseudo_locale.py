@@ -1,9 +1,3 @@
-"""Render every page in the pseudo-locale and fail on visible English.
-
-SWEEP_AREAS turns on one group of pages at a time, so each conversion
-commit leaves the suite green.
-"""
-
 import re
 from html.parser import HTMLParser
 
@@ -35,13 +29,10 @@ from tests.contrib.fastapi.test_login import FakeLoginBackend
 
 SWEEP_AREAS = {"layout": True, "list": True, "forms": True, "detail": True, "errors": True}
 LOCALE_NAMES = ["English", "Français", "Русский", "Pseudo (en-XA)"]
-# Plus the data-* attributes whose text Alpine puts on screen.
 VISIBLE_ATTRS = {
     "placeholder", "aria-label", "title", "alt", "hx-confirm",
     "data-text", "data-confirm", "data-selected-text", "data-remove-label",
 }
-# The markers Alpine fills in client-side (the selection count, a removed
-# option's label): not English, whether bracketed or not.
 MARKER = re.compile(r"\{(?:n|label)\}")
 PSEUDO = re.compile(r"\[[^\[\]]*\]")
 LETTER = re.compile(r"[^\W\d_]")
@@ -89,8 +80,6 @@ def test_untranslated_helper():
 <span>[Délété [Üšér]]</span><button aria-label="[Çlöšé]"></button></body></html>"""
     assert sorted(untranslated(page, ["a@example.com"])) == ["Save", "Search"]
 
-    # Text Alpine shows from data-* attributes counts too; its {n} and
-    # {label} markers are filled in client-side and are not English.
     page = """<div data-text="Copied" data-confirm="[Déléţé?]" data-selected-text="{n} of 3 selected"
 data-remove-label="[Rémövé {label}]"></div><p data-selected-text="[{n} öf 3]">{label}</p>"""
     assert sorted(untranslated(page)) == ["Copied", "{n} of 3 selected"]
@@ -138,9 +127,6 @@ def inline_client(tmp_path):
 
 
 def preview_client(tmp_path):
-    """Every delete-preview string at once: a cascade larger than its sample, a
-    record hidden from the viewer, a type the viewer may not delete, and an
-    unmanaged protected type."""
     notes = NoteAdmin()
 
     def preview(objects):

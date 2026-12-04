@@ -126,8 +126,6 @@ def test_filter_inline_children_compares_pks_as_strings():
     org_admin = OrganizationAdmin([acme])
     user_admin = UserAdmin(users)
 
-    # parent_pk passed as a string (as it would arrive from a URL path
-    # param) must still match the int id stored on the object.
     result = filter_inline_children(user_admin, "organization", org_admin, "1")
     assert len(result) == 1
 
@@ -167,7 +165,6 @@ def test_afilter_asks_a_list_page_child_for_the_parents_rows():
     result = asyncio.run(afilter_inline_children(PageChildAdmin(), "parent", _ParentAdmin(), 5))
 
     assert seen == [({"parent": "5"}, True)]
-    # The child answered for the filter, so its rows are used as returned.
     assert [c.id for c in result] == [7, 8]
 
 

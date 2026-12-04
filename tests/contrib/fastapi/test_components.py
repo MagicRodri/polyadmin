@@ -52,11 +52,7 @@ def task_client():
 def test_date_field_renders_native_input_plus_calendar_popover(task_client):
     page = task_client.get("/admin/tasks/create").text
 
-    # The native input is what actually posts, and is what keeps the
-    # field working with Alpine absent -- it must survive the
-    # enhancement, not be replaced by it.
     assert 'type="date" id="field-due_date" name="due_date"' in page
-    # The Calendar port is layered on top.
     for fragment in (
         'x-data="adminCalendar()"',
         'x-ref="dateInput"',
@@ -67,7 +63,6 @@ def test_date_field_renders_native_input_plus_calendar_popover(task_client):
         'x-for="day in days"',
     ):
         assert fragment in page, f"date picker missing {fragment}"
-    # Clicking the field opens the calendar; there is no separate button.
     assert 'aria-label="Open calendar"' not in page
 
 
@@ -77,24 +72,16 @@ def test_date_field_prefills_existing_value(task_client):
 
 
 def test_calendar_factory_is_defined_once_per_page(task_client):
-    # The factory guards itself with `window.adminCalendar ||`, but the
-    # <script> should still only be emitted once per page even when
-    # several date fields are present -- it comes from base.html, not
-    # from the field.
     page = task_client.get("/admin/tasks/create").text
     assert page.count("window.adminCalendar = window.adminCalendar ||") == 1
 
 
 def test_date_field_still_wrapped_in_the_form_field_unit(task_client):
-    # The picker replaces the *control*, not the label/description/error
-    # wrapper the other field types share.
     page = task_client.get("/admin/tasks/create").text
     assert '<label for="field-due_date"' in page
 
 
 def _filterable_page(query: str = "") -> str:
-    """The list view of a ModelAdmin that declares a filter and has
-    actions/export/create available, with `query` applied."""
     from polyadmin.core.action import action
     from polyadmin.core.filter import BooleanFilter
 
@@ -139,8 +126,6 @@ def test_reset_lives_in_the_drawer_and_only_when_something_is_applied():
 def test_toolbar_controls_fill_their_line_while_stacked():
     item = ui("toolbar", "item")
     page = _filterable_page()
-    # search, the Filters trigger (wrapper + button), bulk actions
-    # (form + button), Export, New.
     assert page.count(item) >= 6, (
         f"expected every stacked toolbar control to fill its line, found {page.count(item)}"
     )
@@ -151,13 +136,9 @@ def test_stacked_toolbar_controls_put_the_label_left_and_the_icon_right():
     icon_class = ui("toolbar", "item-icon")
     page = _filterable_page()
 
-    # Filters, the action select and Export each get a label that takes the
-    # slack. New is deliberately icon-only and so is not one of them.
     assert page.count(label) >= 3, (
         f"expected each stacked control's label to take the slack, found {page.count(label)}"
     )
-    # Filters' leading icon plus Export's icon+chevron move to the trailing
-    # edge; the action select's chevron is already last and needs no reorder.
     assert page.count(icon_class) >= 3, (
         f"expected leading icons to move to the trailing edge, found {page.count(icon_class)}"
     )
@@ -171,8 +152,6 @@ def test_select_label_is_a_data_attribute_not_a_js_string_literal(task_client):
     )
     assert 'x-init="hydrate()"' in page, "expected the label to be hydrated from the DOM"
     assert 'data-label="Medium"' in page
-    # The point of the whole arrangement: the label must never appear
-    # inside the Alpine expression, only as an HTML attribute value.
     assert "label: 'Medium'" not in page and 'label: "Medium"' not in page, (
         "the label must not be interpolated into a JS string literal"
     )
@@ -193,13 +172,10 @@ def test_boolean_cells_render_as_icons_with_an_accessible_label():
 
     page = client.get("/admin/users").text
 
-    # The check and cross path data, from components/icons.html.
     assert "M4.5 12.75l6 6 9-13.5" in page, "expected a check icon for a true boolean"
     assert "M6 18L18 6M6 6l12 12" in page, "expected a cross icon for a false boolean"
     assert '<span class="sr-only">Yes</span>' in page
     assert '<span class="sr-only">No</span>' in page
-    # The old plain-text rendering is gone: the words survive only as
-    # the sr-only labels asserted above.
     assert 'dark:text-emerald-400">Yes<' not in page
 
 
@@ -274,21 +250,11 @@ def test_list_row_actions_render_as_one_dropdown_menu():
 
 
 def test_combobox_uses_token_classes():
-    # The autocomplete relation field is the one genuinely Alpine-driven
-    # form control; its panel/active-item classes must come from the
-    # registry so it themes with everything else.
     assert "bg-popover" in ui("combobox", "content")
-    # Applied/removed imperatively by the arrow-key handler, so it has to
-    # stay a single class with no spaces.
     assert " " not in ui("combobox", "item-active")
 
 
 def test_toast_viewport_sits_bottom_right_and_does_not_block_clicks():
-    """The reference design system's ToastViewport, pinned bottom-right.
-    pointer-events-none matters: record pages now carry a sticky action
-    bar in that same corner, and the viewport spans a strip of the
-    screen even with no toasts in it -- without it, Save would be
-    unclickable."""
     viewport = ui("toast", "list")
     assert "bottom-0" in viewport and "sm:right-0" in viewport
     assert "top-4" not in viewport, "toasts should no longer be top-anchored"
@@ -313,21 +279,16 @@ def test_select_is_keyboard_operable(task_client):
         '@keydown.down.prevent="openAndMove(1)"',
         '@keydown.up.prevent="openAndMove(-1)"',
         "@keydown.home.prevent=\"if (open) setActive(optionEls()[0])\"",
-        # Focus stays on the trigger, so the trigger is what names the
-        # highlighted option.
         ':aria-activedescendant="open ? activeId : null"',
         ":aria-controls=\"$id('select-listbox')\"",
     ):
         assert want in page, f"select is missing {want!r}"
-    # tabindex="0" on every option would make Tab walk the whole list;
-    # with a roving highlight the options must be out of the tab order.
     assert 'role="option" tabindex="0"' not in page, (
         "options must not be individually tabbable"
     )
 
 
 def test_filter_drawer_traps_focus():
-    # aria-modal="true" is a promise that focus cannot leave the drawer.
     assert 'x-trap="open"' in _filterable_page(), (
         "the filter drawer declares aria-modal but does not trap focus"
     )
@@ -353,7 +314,6 @@ def test_declared_fieldsets_render_as_titled_groups(fieldset_client):
     page = fieldset_client.get("/admin/tasks/1/edit").text
     for want in ("Scheduling", "When it is due.", "Advanced"):
         assert want in page, f"expected {want!r} in the form"
-    # Every field still renders -- grouping must not drop any.
     for name in ('name="name"', 'name="due_date"', 'name="priority"'):
         assert name in page, f"field {name} went missing when grouped"
 
@@ -365,8 +325,6 @@ def test_collapsed_fieldset_starts_closed_and_others_open(fieldset_client):
 
 
 def test_undeclared_fieldsets_render_no_group_chrome(task_client):
-    # The default case must not gain a wrapper: an admin that declares no
-    # fieldsets should render exactly the flat form it always did.
     page = task_client.get("/admin/tasks/1/edit").text
     assert ui("fieldset") not in page, (
         "a form with no declared fieldsets must render no fieldset chrome"
@@ -378,9 +336,7 @@ class ReadOnlyTaskAdmin(TaskAdmin):
     readonly_fields = ["name"]
 
     def update(self, obj, data):
-        # Deliberately writes whatever it is handed: the protection has
-        # to come from the framework not passing the value, not from the
-        # application remembering to ignore it.
+        # Writes whatever it is handed: the protection must come from the framework not passing the value.
         if "name" in data:
             obj.name = data["name"]
         if "priority" in data:
@@ -398,8 +354,6 @@ def readonly_client():
 
 
 def test_readonly_field_is_refused_even_when_posted(readonly_client):
-    # The one that matters: omitting the input is presentation, not
-    # enforcement. A crafted POST must not be able to write the field.
     client, ma = readonly_client
     before = ma._item.name
 
@@ -411,8 +365,6 @@ def test_readonly_field_is_refused_even_when_posted(readonly_client):
     )
     assert response.status_code < 400, f"expected the save to succeed, got {response.status_code}"
     assert ma._item.name == before, "a read-only field was written by a posted value"
-    # The writable field on the same form must still save, or this is
-    # just a broken form rather than a protected field.
     assert ma._item.priority == "High"
 
 
@@ -426,7 +378,6 @@ def test_readonly_field_renders_as_a_value_not_an_input(readonly_client):
 
 
 def test_boolean_field_renders_as_a_switch_inline_with_its_label():
-    # A toggle beside its name, not a checkbox stacked under a label.
     from tests.contrib.fastapi.test_actions import make_client as make_action_client
 
     client, _ = make_action_client()
@@ -436,13 +387,9 @@ def test_boolean_field_renders_as_a_switch_inline_with_its_label():
         "expected the boolean field to lay its label and control on one row"
     )
     assert 'role="switch"' in page, "expected a switch, not a bare checkbox"
-    # The control is still a native checkbox underneath, which is what
-    # keeps it working with no JavaScript and posting like before.
     assert 'type="checkbox" id="field-is_active" name="is_active" value="true"' in page, (
         "the switch must still be a native checkbox posting the field's own name"
     )
-    # Order matters and the assertions above would pass either way: the
-    # switch sits to the left of the name it belongs to.
     assert page.index('id="field-is_active"') < page.index('for="field-is_active"'), (
         "expected the switch before its label, not after it"
     )
@@ -478,14 +425,11 @@ def test_field_description_does_not_show_on_the_detail_page(described_client):
 
 
 def test_field_without_a_description_renders_none(described_client):
-    # Three fields, one of which has help text.
     page = described_client.get("/admin/tasks/1/edit").text
     assert page.count(ui("field", "description")) == 1
 
 
 def _icon_path(name: str) -> str:
-    """The `d` of one icon in components/icons.html, so a test can look
-    for that glyph in a page without re-stating the path here."""
     from pathlib import Path
 
     import polyadmin
@@ -496,9 +440,6 @@ def _icon_path(name: str) -> str:
 
 
 def test_toasts_are_the_sonner_toaster():
-    """The anatomy that makes these toasts Sonner's rather than a
-    generic stack: its column geometry, a queue that can pause a toast's
-    timer, an icon per level, and a close button with a name."""
     user_admin = InMemoryUserAdmin()
     user_admin.create({"email": "a@example.com"})
     admin = Admin(model_admins=[user_admin])
@@ -506,30 +447,19 @@ def test_toasts_are_the_sonner_toaster():
     app.include_router(create_router(admin, base_path="/admin"), prefix="/admin")
     page = TestClient(app).get("/admin/users").text
 
-    # Sonner's own measurements: 14px between toasts, and a 356px column
-    # inside a 32px offset from the viewport's edge.
     toast_list = ui("toast", "list")
     for want in ("gap-[14px]", "sm:w-[420px]", "sm:p-8"):
         assert want in toast_list, f"the toast column is not Sonner's geometry: missing {want!r}"
-    # The timer pauses while the pointer rests on a toast -- without a
-    # queue that owns the timers, hovering could not hold one open.
     for want in ('x-data="adminToaster()"', '@mouseenter="pause(toast)"', '@mouseleave="resume(toast)"'):
         assert want in page, f"the toaster cannot pause a toast on hover: missing {want!r}"
-    # One glyph per level, and none for a plain toast.
     assert _icon_path("check-circle") in page and _icon_path("x-circle") in page
     assert "x-show=\"toast.type !== 'default'\"" in page, (
         "a plain toast should carry no icon, as Sonner's does not"
     )
-    # The close button used to be unlabelled, which left it nameless to
-    # a screen reader.
     assert 'aria-label="Close"' in page, "the toast's close button has no accessible name"
 
 
 def test_the_page_indicator_never_wraps():
-    """The reference design system fixes the indicator at w-[100px],
-    which a translated "Page 1 of 8" overflows in most languages --
-    Russian's wrapped onto a second line, pushing the jump buttons out
-    of the footer's row."""
     indicator = ui("pagination", "page-indicator")
     assert "min-w-[100px]" in indicator, f"the indicator's width is not a floor: {indicator!r}"
     assert "whitespace-nowrap" in indicator, f"a long translation can still wrap: {indicator!r}"

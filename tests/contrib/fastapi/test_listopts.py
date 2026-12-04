@@ -1,5 +1,3 @@
-"""list_per_page, empty_value_display, and "Save and add another"."""
-
 import re
 
 from fastapi import FastAPI
@@ -22,7 +20,6 @@ def _client(model_admin):
 def _paged_admin(rows, per_page):
     class Paged(InMemoryUserAdmin):
         list_per_page = per_page
-        # A stable order, or "the first page" is not a well-defined set.
         ordering = "email"
 
     a = Paged()
@@ -32,7 +29,6 @@ def _paged_admin(rows, per_page):
 
 
 def _count_rows(page):
-    # One <tr> per record plus the header row.
     return page.count("<tr") - 1
 
 
@@ -48,9 +44,6 @@ def test_list_per_page_beats_the_framework_default():
 
 def test_pager_reflects_the_model_admins_page_size():
     page = _client(_paged_admin(30, 5)).get("/admin/users").text
-    # Matched against the pager's own sentence (ui/pagination.html), not
-    # a bare "6" that could come from anywhere on the page: 30 rows at 5
-    # per page is 6 pages, where the old unresolved request gave 2.
     match = re.search(r"Page\s+1\s+of\s+(\d+)", page)
     assert match, "no pager on the page"
     assert match.group(1) == "6", "pager was sized from the unresolved request"

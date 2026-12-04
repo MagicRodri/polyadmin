@@ -1,5 +1,3 @@
-"""I18n: an Admin's internationalisation setup, built once at mount."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -62,9 +60,7 @@ class I18n:
         return match_locale(self.supported, candidate)
 
     def resolve(self, cookie: str | None, resolver: Callable[[], str | None] | None, accept_language: str | None) -> str:
-        """Cookie, then the host's resolver, then Accept-Language, then the
-        default. `resolver` is a thunk so a cookie that decides never costs
-        an authentication."""
+        # resolver is a thunk so a request decided by its cookie never pays for authentication.
         locale = self.match(cookie)
         if locale:
             return locale

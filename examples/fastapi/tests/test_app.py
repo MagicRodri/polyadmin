@@ -10,13 +10,6 @@ client = TestClient(app)
 
 
 def csrf():
-    """Give the client a CSRF token and return the matching header.
-
-    Every mutating admin route requires one (see
-    docs/authentication.md). Real browsers get the pair from the cookie
-    plus the meta tag base.html renders; a test supplies both halves
-    itself.
-    """
     token = new_csrf_token()
     client.cookies.set(CSRF_COOKIE_NAME, token)
     return {CSRF_HEADER_NAME: token}
@@ -24,14 +17,7 @@ def csrf():
 
 @pytest.fixture(autouse=True)
 def signed_in():
-    """Sign in before each test.
-
-    The example is behind a real login (session.py) rather than an
-    authenticator hardcoded to a superuser, so every admin route
-    redirects to /admin/login without a session. Going through the form
-    rather than forging a cookie means these tests also cover the login
-    flow itself.
-    """
+    # Signs in through the real form rather than forging a cookie.
     response = client.post(
         "/admin/login",
         data={"identifier": "admin@example.com", "password": "polyadmin"},
@@ -90,7 +76,6 @@ def test_non_superuser_cannot_write():
         headers=csrf(),
     )
     assert response.status_code == 403
-    # Enforced at the route, not merely hidden in the template.
     _sign_in_as("admin@example.com")
     assert "sneaky@example.com" not in client.get("/admin/users").text
 
@@ -98,9 +83,7 @@ def test_non_superuser_cannot_write():
 def test_non_superuser_is_not_offered_controls_they_cannot_use():
     _sign_in_as("viewer@example.com")
     page = client.get("/admin/users").text
-    # Guard against the vacuous version of this test: under the old
-    # all-or-nothing authorizer this page was a bare 403 body, which
-    # contains no Add link either.
+    # Guards against a vacuous pass: a bare 403 body has no Add link either.
     assert "admin@example.com" in page, "not the real list page; the assertion below would be vacuous"
     assert "/admin/users/create" not in page, "an Add control the viewer cannot use"
 
@@ -130,13 +113,6 @@ def test_create_organization_persists_founded_and_balance():
     location = response.headers["location"]
     detail = client.get(location)
     assert detail.status_code == 200
-    # Rendered as the markup contract: a <time datetime="...">
-    # for the date and a data-value carrying the exact posted precision.
-    # This exercises the real create() pipeline end to end -- Field.parse_
-    # form_value (float for "decimal", raw string for "date"), the example
-    # admin's own validators (organization_admin.py's _valid_founded_date/
-    # _valid_balance), then its create() turning both into the model's
-    # types -- not just a unit call.
     assert '<time datetime="2020-06-15" data-format="date">2020-06-15</time>' in detail.text
     assert 'data-value="999.75"' in detail.text
 
@@ -171,8 +147,6 @@ def test_create_organization_rejects_garbage_and_persists_nothing():
         follow_redirects=False,
         headers=csrf(),
     )
-    # Never silently saved as zero/None: the submission is rejected and
-    # redisplayed with field errors, exactly like any other invalid field.
     assert response.status_code == 422
     assert "Enter a valid date." in response.text
     assert "Enter a valid number." in response.text
@@ -199,10 +173,6 @@ def test_editing_an_organization_rejects_garbage_and_keeps_original_values():
     assert "Enter a valid date." in edit.text
     assert "Enter a valid number." in edit.text
 
-    # The rejected update must not have touched the record. A whole-number
-    # balance renders as "100", not "100.0" (see templating.py's
-    # decimal_display: a float gets the shortest round-trip fixed-point
-    # digits, matching Go, so this is an exact match, not a prefix check).
     detail = client.get(location)
     assert '<time datetime="2018-01-01" data-format="date">2018-01-01</time>' in detail.text
     assert 'data-value="100"' in detail.text
@@ -220,7 +190,6 @@ def test_create_organization_with_both_fields_empty_saves_successfully():
     detail = client.get(response.headers["location"])
     assert detail.status_code == 200
     assert "No Dates Yet" in detail.text
-    # Optional and left blank: no <time> element for founded at all.
     assert "data-format=\"date\"" not in detail.text
 
 
@@ -237,8 +206,6 @@ def test_create_user_end_to_end():
     detail = client.get(location)
     assert detail.status_code == 200
     assert "new-user@example.com" in detail.text
-    # The choice field round-trips: ui/select posts through a hidden
-    # input, so this is the example's coverage of that widget.
     assert "Pro" in detail.text
 
 
@@ -246,7 +213,6 @@ _FOUNDED_INPUT = re.compile(r'name="founded"\s+value="([^"]*)"')
 
 
 def _founded_form_value(body):
-    """What the edit form's founded input would post back untouched."""
     match = _FOUNDED_INPUT.search(body)
     assert match, "the edit form has no founded input"
     return match.group(1)
@@ -279,10 +245,9 @@ def test_editing_without_touching_founded_keeps_it():
     )
     assert edit.status_code == 303
     assert '<time datetime="2019-03-01" data-format="date">2019-03-01</time>' in client.get(location).text
-# The msgids carry a straight apostrophe and autoescape turns it into
-# "&#39;"; the assertions match the markup, not what the browser shows.
+# Autoescape turns the msgids' straight apostrophe into "&#39;".
 def test_organization_delete_page_lists_its_users():
-    page = client.get("/admin/organizations/4/delete").text  # Initech: samir
+    page = client.get("/admin/organizations/4/delete").text
     assert "This will also delete" in page and "User (1)" in page and "samir@example.com" in page
 
 
@@ -300,7 +265,7 @@ def test_deleting_an_organization_deletes_its_users():
 def test_an_assigned_role_cannot_be_deleted():
     import main
 
-    page = client.get("/admin/roles/2/delete").text  # Billing
+    page = client.get("/admin/roles/2/delete").text
     assert "This can&#39;t be deleted" in page and "jane@example.com" in page
     client.post("/admin/roles/2/delete", headers=csrf(), follow_redirects=False)
     assert main.roles.get(2) is not None

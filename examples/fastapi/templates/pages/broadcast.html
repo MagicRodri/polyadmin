@@ -1,14 +1,4 @@
 {% extends "admin/base.html" %}
-{# A custom admin page, and the demo of the shadcn components that the
-   generated CRUD screens have no use for: RadioGroup, Switch, and
-   Slider. A ModelAdmin form is built from field types, so it reaches
-   for a <select> and a checkbox; a hand-written page like this is
-   exactly where the richer controls earn their place. See
-   plan/shadcnui-usage.md §8 and docs/routing.md.
-
-   Everything here styles itself through the `ui` global, so this page
-   follows the active theme (and dark mode) with no color literals of
-   its own. #}
 {% from "admin/components/ui/radio-group.html" import radio_group %}
 {% from "admin/components/ui/switch.html" import switch %}
 {% from "admin/components/ui/slider.html" import slider %}

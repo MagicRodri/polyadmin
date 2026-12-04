@@ -1,10 +1,3 @@
-"""In-memory User/Organization models + repositories for the reference app.
-
-A real application would back this with SQLAlchemy, SQLModel, or a
-repository over its own database -- the admin core doesn't
-care which. Kept intentionally simple here since the point of this
-example is to exercise `admin`, not demonstrate an ORM.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -17,11 +10,7 @@ class Organization:
     id: int
     name: str
     founded: date | None = None
-    # A plain float, not Decimal: this is exactly the type
-    # Field.parse_form_value (polyadmin/core/field.py) hands back for a
-    # "decimal" field, and templating.py's decimal_display renders it as
-    # fixed-point, shortest round-trip digits (matching Go's Balance
-    # float64) -- manufacturing a Decimal here would buy nothing.
+    # A plain float, not Decimal: what parse_form_value returns for a decimal field.
     balance: float = 0.0
 
 
@@ -53,12 +42,6 @@ class OrganizationRepository:
 
 @dataclass
 class Role:
-    """The many-to-many target: a user holds any number of these.
-
-    A permissions-style list, long enough that the searchable multi-select
-    on the user form is there to make it bearable.
-    """
-
     id: int
     name: str
 
@@ -88,11 +71,7 @@ class User:
     id: int
     email: str
     is_active: bool = True
-    # A plain choice field, so the reference app exercises ui/select
-    # (the reference design system's Select port). Every other
-    # choice-shaped field here is a relation, which renders one of the
-    # two combobox widgets instead -- without this, ui/select appeared
-    # nowhere in the app.
+    # A plain choice field so the app exercises ui/select.
     plan: str = "Free"
     organization: Organization | None = None
     roles: list[Role] = field(default_factory=list)
@@ -153,8 +132,7 @@ class UserRepository:
         del self._users[user.id]
 
     def matching(self, keep) -> list[User]:
-        """The users keep accepts, in id order, so a preview's sample does not
-        reshuffle between requests."""
+        # ID order so a preview's sample does not reshuffle.
         return sorted((u for u in self._users.values() if keep(u)), key=lambda u: u.id)
 
 
@@ -163,11 +141,7 @@ def seed(
     organizations: OrganizationRepository,
     roles: RoleRepository,
 ) -> None:
-    # A browser test checks that this date renders with a French month name
-    # under the fr locale, regardless of which organization it looks at.
-    # Acme keeps March 2019: a browser test pins "Mar 1, 2019" as a data
-    # value and checks the same date renders "mars" under fr. The others
-    # spread out, so the date drill-down has years and months to walk.
+    # Acme's date is pinned by the browser tests, including its French month name.
     founded = date(2019, 3, 1)
     acme = organizations.create(name="Acme Corp", founded=founded, balance=1234.5)
     widgets = organizations.create(name="Widgets Inc", founded=date(2021, 6, 15), balance=1234.5)
@@ -180,9 +154,6 @@ def seed(
             balance=float(1000 + i * 137),
         )
 
-    # Enough roles that the multi-select's search box has something to
-    # do -- the control only earns its keep past the point where
-    # scanning the whole list stops being quick.
     administrator = roles.create(name="Administrator")
     billing = roles.create(name="Billing")
     support = roles.create(name="Support")
@@ -200,11 +171,7 @@ def seed(
     users.create(email="samir@example.com", is_active=True, plan="Free", organization=initech)
     users.create(email="milton@example.com", is_active=False, plan="Free", organization=None)
 
-    # Enough rows to fill a viewport and give pagination, filters and the
-    # date drill-down something to work on. The seven named users above are
-    # what the tests assert against, so the filler deliberately avoids
-    # Initech (whose cascade count is asserted) and the Auditor role (whose
-    # being unheld is asserted), and is generated rather than listed.
+    # The filler avoids Initech and the Auditor role, whose counts the tests assert.
     plans = ("Free", "Pro", "Enterprise")
     filler_orgs = (acme, widgets, globex, None)
     filler_roles = (None, [support], [billing], [administrator], [security, support])

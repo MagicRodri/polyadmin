@@ -1,21 +1,5 @@
-{# Confirmation modal, the Dialog port from shadcn/ui. It covers both
-   places an "are you sure" prompt appears: an Action's form, and the
-   list's per-row Delete. One teleported instance backs both, opening on
-   a window-level `action-confirm-request` event carrying
-   `{message, onConfirm}`. `onConfirm` is a plain callback because a
-   form submit and htmx's confirm hook need different follow-through
-   (`form.submit()` versus `issueRequest(true)`), so the modal stays
-   agnostic.
-
-   The confirmation text is never serialized into a JS or HTML string:
-   it arrives as an attribute value or as htmx's own event detail, and
-   is handed to the modal through a CustomEvent as a live JS value,
-   never re-embedded into markup. #}
 <template x-teleport="body">
-  {# Assigning the callback straight from the event in one statement
-     makes Alpine invoke it immediately rather than store it: the modal
-     would flash open with the action already done. Routing it through a
-     plain local first avoids that. #}
+  {# Routed through a local: assigned straight from the event, Alpine would invoke the callback immediately. #}
   <div x-data="{ open: false, message: '', onConfirm: null }"
        @action-confirm-request.window="let cb = $event.detail.onConfirm; onConfirm = cb; message = $event.detail.message; open = true"
        @keydown.escape.window="open = false"
@@ -54,10 +38,6 @@
 </template>
 
 <script>
-  // Wired into a form's onsubmit as:
-  //   onsubmit="return window.adminConfirmSubmit(event, this, this.dataset.confirm)"
-  // `message` falsy (no confirmation required for this action) lets the
-  // submit through untouched.
   window.adminConfirmSubmit = window.adminConfirmSubmit || function (event, form, message) {
     if (!message) return true;
     event.preventDefault();
@@ -67,12 +47,7 @@
     return false;
   };
 
-  // Replaces htmx's native window.confirm() (triggered by hx-confirm,
-  // e.g. the list view's row-level Delete button) with this same
-  // modal. htmx fires "htmx:confirm" before every hx-* request and, if
-  // preventDefault() is called, waits for evt.detail.issueRequest(true)
-  // instead of proceeding immediately -- this is htmx's documented hook
-  // for swapping in a custom confirmation dialog.
+  // Replaces htmx's window.confirm() (hx-confirm) with this modal.
   document.body.addEventListener("htmx:confirm", function (evt) {
     if (!evt.detail.question) return;
     evt.preventDefault();

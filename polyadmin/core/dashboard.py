@@ -1,12 +1,3 @@
-"""Dashboard: a separate first-class concept.
-
-The dashboard route is `GET /admin`. It's independent of any single
-ModelAdmin -- a Dashboard is just a collection of Widgets, each
-deciding its own data and, optionally, its own extra permission. Filters
-narrow what context-aware widgets show, and exports hand the current
-filters to a host function that returns a file (docs/dashboard.md).
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -47,10 +38,6 @@ def _parse_date(raw: str | None, default: date) -> date:
 
 
 class DashboardFilter:
-    """A dashboard-wide control. It parses its own query parameters into a
-    typed value and never raises on user input: anything it cannot read
-    falls back to its default."""
-
     kind = ""
 
     def __init__(self, name: str, *, label: str | None = None) -> None:
@@ -118,7 +105,6 @@ class SelectFilter(DashboardFilter):
     ) -> None:
         super().__init__(name, label=label)
         self.empty_label = empty_label
-        # A search box in the open list, for a long list of choices.
         self.searchable = searchable
         self.choices = list(choices)
         self._get_choices = get_choices
@@ -130,17 +116,13 @@ class SelectFilter(DashboardFilter):
         return {self.name: value} if value else {}
 
     async def resolve_choices(self) -> list[tuple[str, str]]:
-        """Only called to render the page: a fragment request trusts the
-        posted value rather than loading every choice to check it."""
+        # A fragment request trusts the posted value rather than loading every choice.
         choices = self.choices if self._get_choices is None else await maybe_await(self._get_choices())
         return [(str(value), str(label)) for value, label in choices]
 
 
 @dataclass(frozen=True)
 class DashboardExport:
-    """A button on the filter bar. `handler(ctx: DashboardContext)` returns a
-    `Download` built from the current filters."""
-
     name: str
     label: str
     handler: Callable[[DashboardContext], Any]
@@ -172,13 +154,6 @@ class Dashboard:
     def get_widgets(
         self, principal: Any = None, authorizer: Any = None
     ) -> list[Widget]:
-        """Widgets visible to `principal`: a widget with no
-        `permission` is always shown; one that names a permission is
-        simply omitted -- not shown-disabled -- if the authorizer
-        denies it (or there's no authorizer to ask, in which case it's
-        shown, matching the rest of the framework's no-authorizer
-        default of permitting everything).
-        """
         visible = []
         for widget in self.widgets:
             if (

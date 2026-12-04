@@ -82,9 +82,7 @@ def test_list_window_derives_offset_and_limit_from_the_page():
     cases = [
         (ListRequest(page=1, page_size=25), (0, 25)),
         (ListRequest(page=3, page_size=10), (20, 10)),
-        # Unset is "the first page of the default size".
         (ListRequest(), (0, DEFAULT_PAGE_SIZE)),
-        # unlimited is how export asks for every matching row.
         (ListRequest(unlimited=True), (0, 0)),
     ]
     for request, expected in cases:
@@ -92,9 +90,6 @@ def test_list_window_derives_offset_and_limit_from_the_page():
 
 
 def test_unlimited_window_ignores_the_page_number():
-    # "Every matching row" cannot also be "starting from row 40" -- an
-    # export of a filtered set is the whole set, whichever page the user
-    # happened to be looking at when they clicked Export.
     assert ListRequest(page=5, page_size=10, unlimited=True).window() == (0, 0)
 
 
@@ -136,10 +131,6 @@ def test_no_default_ordering_leaves_the_source_order_alone():
 
 
 class AsyncListPageUserAdmin(InMemoryUserAdmin):
-    """A list_page that is itself a coroutine function, and a get_queryset
-    that must never run when list_page is present -- same contract as the
-    sync QueryingUserAdmin in tests/fastapi/test_list_querier.py."""
-
     def __init__(self):
         super().__init__()
         self.queryset_calls = 0
@@ -163,9 +154,6 @@ def test_alist_objects_awaits_an_async_list_page():
 
 
 class AsyncQuerysetUserAdmin(InMemoryUserAdmin):
-    """No list_page: get_queryset itself is the coroutine function, so the
-    in-memory search/filter/order/paginate tail still runs on its result."""
-
     async def get_queryset(self):
         await asyncio.sleep(0)
         return list(self._store.values())
@@ -182,8 +170,6 @@ def test_alist_objects_awaits_an_async_get_queryset_then_paginates_in_memory():
 
 
 def test_alist_objects_still_works_with_fully_sync_hooks():
-    """Backward compatibility: a plain sync ModelAdmin behaves identically
-    through alist_objects as through list_objects."""
     admin = InMemoryUserAdmin()
     admin.create({"email": "john@example.com"})
 

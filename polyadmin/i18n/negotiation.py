@@ -1,5 +1,3 @@
-"""Locale matching. Hand-written so Babel stays a dev-only dependency."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -7,8 +5,8 @@ from collections.abc import Sequence
 from polyadmin.i18n.translator import PSEUDO_LOCALE
 
 
+# Hand-written so Babel stays a dev-only dependency.
 def parse_accept_language(header: str | None) -> list[str]:
-    """Language ranges ordered by q, highest first; q=0 and "*" dropped."""
     ranked = []
     for position, part in enumerate((header or "").split(",")):
         tag, _, params = part.strip().partition(";")
@@ -27,12 +25,6 @@ def parse_accept_language(header: str | None) -> list[str]:
 
 
 def match_locale(supported: Sequence[str], candidate: str | None) -> str | None:
-    """The supported locale a candidate names, or None.
-
-    Exact matches win (case-insensitively, "_" or "-"); otherwise a
-    regional variant maps onto its base language (fr-CA -> fr). The
-    pseudo-locale matches only exactly.
-    """
     if not candidate:
         return None
     wanted = candidate.strip().replace("_", "-").lower()
@@ -45,8 +37,6 @@ def match_locale(supported: Sequence[str], candidate: str | None) -> str | None:
 
 
 def match_accept_language(supported: Sequence[str], header: str | None) -> str | None:
-    """The best supported locale for an Accept-Language header, or None.
-    Ranges are tried one at a time in q order."""
     for tag in parse_accept_language(header):
         if tag.lower() == PSEUDO_LOCALE.lower():
             continue

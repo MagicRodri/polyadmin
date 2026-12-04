@@ -3,27 +3,18 @@ import pytest
 from polyadmin.core.login import safe_next_url
 
 
-# safe_next_url is the guard on an open redirect, so the cases that
-# matter are the hostile ones: every rejection must land back on
-# base_path rather than anywhere an attacker chose.
 @pytest.mark.parametrize(
     "next_url",
     [
         "https://evil.example/phish",
         "http://evil.example",
-        # Scheme-relative: a URL, not a path, however much it looks like one.
         "//evil.example/phish",
-        # Backslashes, which some browsers fold into forward slashes.
         "/\\evil.example",
         "\\\\evil.example",
         "/admin\\..\\..\\evil",
-        # Real paths, but outside this admin.
         "/etc/passwd",
         "/other/app",
-        # The prefix trap: starts with "/admin" as a string, different
-        # route entirely.
         "/adminutes/secrets",
-        # Nothing at all.
         "",
         None,
         "relative/path",

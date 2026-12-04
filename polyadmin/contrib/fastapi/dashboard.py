@@ -1,6 +1,3 @@
-"""The dashboard's page, its per-widget fragments and its exports
-(docs/dashboard.md)."""
-
 from __future__ import annotations
 
 import logging

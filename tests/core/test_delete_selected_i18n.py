@@ -1,5 +1,3 @@
-"""delete_selected's failure message reads in the request's language."""
-
 import asyncio
 
 import pytest

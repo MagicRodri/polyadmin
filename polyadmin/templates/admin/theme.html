@@ -1,25 +1,5 @@
-{# Design tokens + frontend runtime.
-
-   The variables below are shadcn/ui's stock Zinc theme, and every class
-   string in polyadmin/ui.py resolves to them rather than to a literal
-   Tailwind palette -- so restyling the admin, or flipping it to dark, is
-   a change to these variables and nothing else.
-
-   Script order is load-order-critical, top to bottom:
-
-     1. the dark-class script must run synchronously before paint, or a
-        dark-mode reload flashes the light palette for a frame;
-     2. the Tailwind CDN script must load *before* `tailwind.config` is
-        assigned -- backwards from what you would guess. That script is
-        what defines the global `tailwind`, so assigning to it first
-        throws a ReferenceError the browser swallows, and every
-        token-based utility then resolves to nothing;
-     3. Alpine plugins must load before Alpine core, which initializes
-        on load and only sees directives registered by then.
-
-   Everything is CDN-loaded: there is no frontend build step. #}
 <script>
-  // (1) Pre-paint theme resolution -- see the note above.
+  // Synchronous, before paint, or a dark-mode reload flashes the light palette.
   (function () {
     try {
       var stored = localStorage.getItem("polyadmin-theme");
@@ -28,19 +8,14 @@
         : window.matchMedia("(prefers-color-scheme: dark)").matches;
       document.documentElement.classList.toggle("dark", dark);
     } catch (e) {
-      /* localStorage unavailable (private mode, file://) -- stay light. */
+      /* localStorage unavailable (private mode, file://): stay light. */
     }
   })();
 </script>
 
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
-  // (2) Tailwind Play CDN configuration -- the CDN script above must
-  // load first, since it's what defines the `tailwind` global this
-  // assigns onto (see the note above). `<alpha-value>` is what lets the
-  // opacity modifiers the shadcn class lists rely on -- bg-primary/90,
-  // bg-muted/50, border-destructive/50 -- resolve against a CSS
-  // variable holding a bare HSL triplet.
+  // The CDN script defines the `tailwind` global, so it must load before this assignment.
   tailwind.config = {
     darkMode: "class",
     theme: {
@@ -104,10 +79,7 @@
   };
 </script>
 
-{# (3) Alpine plugins, then Alpine core, then HTMX. SortableJS is
-   deferred so it is ready before any x-init calling Sortable.create,
-   and is the one non-Alpine dependency: drag-and-drop has no small
-   CSS-only equivalent. #}
+{# Alpine plugins before core, which only sees directives registered by then; SortableJS is deferred so it is ready before any x-init calls Sortable.create. #}
 <script defer src="https://unpkg.com/@alpinejs/focus@3.x.x/dist/cdn.min.js"></script>
 <script defer src="https://unpkg.com/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
 <script defer src="https://unpkg.com/@alpinejs/anchor@3.x.x/dist/cdn.min.js"></script>
@@ -115,22 +87,14 @@
 <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
 <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 <script>
-  // One listener covers every mutating hx-* attribute in the admin --
-  // including the bodyless hx-deletes, which have no form field to
-  // carry a token -- and any added later.
-  //
-  // On `document`, not `document.body`: this file is included from
-  // base.html's <head>, where document.body is still null. htmx's
-  // events bubble, so the document catches them all either way.
+  // Covers every mutating hx-* request, including bodyless hx-deletes that have no form field for the token.
   document.addEventListener("htmx:configRequest", function (evt) {
     if (/^(GET|HEAD|OPTIONS|TRACE)$/i.test(evt.detail.verb)) return;
     var meta = document.querySelector('meta[name="csrf-token"]');
     if (meta) evt.detail.headers["X-CSRF-Token"] = meta.content;
   });
 
-  // A 422 is a form re-rendered with its errors, meant to replace the one
-  // submitted. htmx 1.x swaps no 4xx response by default, which left
-  // the page as it was and the errors unseen.
+  // htmx 1.x swaps no 4xx response, which left a 422's errors unseen.
   document.addEventListener("htmx:beforeSwap", function (evt) {
     if (evt.detail.xhr.status === 422) {
       evt.detail.shouldSwap = true;
@@ -138,19 +102,7 @@
     }
   });
 
-  // Dates and decimals are rendered as ISO values and formatted here, in
-  // the page's locale, so both implementations display them identically.
-  // A date-only value is built from its parts: new Date("YYYY-MM-DD")
-  // parses as UTC midnight, the previous day west of Greenwich. The
-  // Date constructor maps years 0-99 onto 1900-1999, so the year is set
-  // again with setFullYear, which does not.
-  //
-  // One Intl formatter per format, built on first use. Each value is
-  // formatted on its own: an unknown lang or an option out of range
-  // throws, and that leaves the one value in its ISO form rather than
-  // aborting the page. A decimal goes to NumberFormat as its string, which
-  // engines that support it format exactly (a Number would round past 15
-  // or so digits); older ones convert it to a Number themselves.
+  // Formatted here so both implementations display identically; new Date("YYYY-MM-DD") parses as UTC, so dates are built from parts.
   window.polyadminFormat = function (root) {
     var lang = document.documentElement.lang || undefined, cache = {};
     function formatter(key, make) {
@@ -182,7 +134,6 @@
           }).format(d);
         }
       } catch (err) {
-        // Keep the ISO text.
       }
     });
     root.querySelectorAll('[data-format="decimal"]').forEach(function (el) {
@@ -195,18 +146,11 @@
           return new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
         }).format(raw);
       } catch (err) {
-        // Keep the raw text.
       }
     });
   };
 
-  // prepopulated_fields (docs/model-admin.md): fill a field from others as
-  // they are typed. Create forms only -- the server omits the attribute on
-  // an edit form, because an existing record's slug is a real identifier.
-  //
-  // The slug rule mirrors the server's Slugify: transliterate, lowercase,
-  // collapse the rest into single hyphens. The Cyrillic table is the same
-  // data, kept here so the browser needs no round trip.
+  // Create forms only: the server omits the attribute on edit, since an existing slug is a real identifier.
   var CYRILLIC = {
     "а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"yo","ж":"zh","з":"z",
     "и":"i","й":"y","к":"k","л":"l","м":"m","н":"n","о":"o","п":"p","р":"r",
@@ -221,8 +165,6 @@
     }
     mapped = mapped.toLowerCase();
     if (!keepUnicode) {
-      // Decompose, drop the combining marks an accent decomposed into, then
-      // drop whatever is still not ASCII.
       mapped = mapped.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\x00-\x7F]/g, "");
     }
     var pattern = keepUnicode ? /[^\p{L}\p{N}]+/gu : /[^a-z0-9]+/g;
@@ -240,8 +182,7 @@
         var target = form.querySelector('[name="' + name + '"]');
         if (!target || target.dataset.prepopulateBound) return;
         target.dataset.prepopulateBound = "1";
-        // Typing in the target detaches it for the rest of the form's life,
-        // and a value already there is never overwritten.
+        // Typing in the target detaches it, and an existing value is never overwritten.
         var detached = target.value !== "";
         target.addEventListener("input", function () { detached = true; });
         var sources = (spec[name].from || []).map(function (from) {
@@ -261,7 +202,6 @@
 </script>
 
 <style>
-  /* shadcn/ui's stock "Zinc" palette, as bare HSL triplets. */
   :root {
     --background: 0 0% 100%;
     --foreground: 240 10% 3.9%;
@@ -321,34 +261,21 @@
 
   [x-cloak] { display: none !important; }
 
-  /* Alpine's x-collapse animates height; without this the accordion
-     content jumps its scrollbar in during the transition. */
+  /* Without this the accordion's scrollbar jumps in during the transition. */
   [x-collapse] { overflow: hidden; }
 
-  /* Checkbox check glyph (lucide Check, the icon shadcn/ui's Checkbox
-     uses). It lives here rather than in ui("checkbox") for two reasons:
-     a native <input> cannot carry a ::before/::after reliably, so the
-     mark has to be a background image; and its colour is
-     --primary-foreground, which flips with the theme and cannot be
-     interpolated into a Tailwind arbitrary value. Hence one rule per
-     theme, matching the two token values in this file. */
+  /* A background image: a native <input> cannot reliably carry ::before/::after. */
   .ui-checkbox:checked {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fafafa' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
     background-size: 0.7rem;
     background-position: center;
     background-repeat: no-repeat;
   }
-  /* ScrollArea (ui("scroll-area")). Radix draws a custom scrollbar over
-     a hidden native one; this restyles the native one instead, which
-     needs real CSS -- Tailwind has no scrollbar utilities without a
-     plugin. Thin, token-coloured, and only visible where it is needed. */
+  /* Restyles the native scrollbar: Tailwind has no scrollbar utilities without a plugin. */
   .ui-scroll-area {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--border)) transparent;
-    /* Without this, wheel input that outruns the box's own scroll range
-       chains into whichever ancestor scrolls next -- on a page-level
-       scroller that is a sudden jump of the whole page, which reads as
-       broken rather than as "reached the end of this list." */
+    /* Stops overscroll chaining into the page, which reads as a sudden jump. */
     overscroll-behavior: contain;
   }
   .ui-scroll-area::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -367,9 +294,7 @@
 </style>
 
 <script>
-  // The theme store backing the header's toggle (ui/theme-toggle).
-  // Registered on alpine:init so it exists before any component that
-  // reads $store.theme is initialized.
+  // Registered on alpine:init so it exists before any component reads $store.theme.
   document.addEventListener("alpine:init", function () {
     Alpine.store("theme", {
       dark: document.documentElement.classList.contains("dark"),

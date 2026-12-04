@@ -28,9 +28,6 @@ def test_get_mints_a_token_cookie():
 
 
 def test_token_cookie_is_httponly():
-    # The token is rendered into a meta tag for scripts, which is what
-    # lets the cookie stay HttpOnly -- so this is a real guarantee, not
-    # an accident.
     client, _ = make_client()
     response = client.get("/admin/users")
     set_cookie = response.headers["set-cookie"]
@@ -95,9 +92,7 @@ def test_csrf_can_be_disabled():
     client, _ = make_client(disable_csrf=True)
     response = client.post("/admin/users/create", data={"email": "a@example.com"})
     assert response.status_code != 403
-    # The cookie is still minted, so templates are unchanged by the opt-out.
     assert CSRF_COOKIE_NAME in response.cookies or CSRF_COOKIE_NAME in client.cookies
-    # And the frame headers are not part of the opt-out.
     assert response.headers["x-frame-options"] == "DENY"
 
 
@@ -112,9 +107,7 @@ def test_pages_carry_the_token_for_forms_and_htmx():
         f"/admin/users/{user.id}/delete",
     ):
         response = client.get(path)
-        # Compared against the cookie, not merely present: an empty token
-        # still renders both the tag and the field, so a presence-only
-        # assertion would pass even if nothing was threaded through.
+        # Compared, not just present: an empty token still renders both the tag and the field.
         token = client.cookies[CSRF_COOKIE_NAME]
         page = response.text
         assert f'<meta name="csrf-token" content="{token}">' in page, path

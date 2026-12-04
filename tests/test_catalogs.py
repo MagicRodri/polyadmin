@@ -1,6 +1,3 @@
-"""The shipped catalogs cover every msgid, and the committed .mo files are
-the compiled form of the committed .po files."""
-
 import re
 from io import BytesIO
 from pathlib import Path
@@ -15,9 +12,6 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCALE_DIR = ROOT / "polyadmin" / "locale"
 LOCALES = ["fr", "ru"]
 
-# Any %(name)conv conversion -- not just %(name)s -- so %(num)d, %(page)d
-# and %(pages)d are caught too, and swapping a conversion (d -> s) counts
-# as a mismatch even though the name is unchanged.
 PLACEHOLDER = re.compile(r"%\((\w+)\)[-#0 +]*\d*(?:\.\d+)?([a-zA-Z])")
 
 
@@ -60,22 +54,17 @@ def test_catalog_is_complete(locale):
 
 @pytest.mark.parametrize("locale", LOCALES)
 def test_babel_check_finds_no_errors(locale):
-    """Babel's own checkers: python-format placeholders and plural-form
-    counts, as `pybabel compile --statistics` would report them."""
     errors = [(message.id, [str(e) for e in errs]) for message, errs in catalog(locale).check()]
     assert not errors, f"{locale}: {errors}"
 
 
 def test_babel_check_catches_a_bad_entry():
-    """Proof the check bites: a msgstr naming a placeholder its msgid lacks."""
     cat = Catalog(locale="fr")
     cat.add("Save %(name)s", "Enregistrer %(nom)s", flags=["python-format"])
     assert list(cat.check())
 
 
 def test_translator_comments_reach_the_catalogs():
-    """Extracted with -c Translators:, so the notes written for translators
-    in the code travel with their msgids."""
     for locale in LOCALES:
         message = catalog(locale).get("%(name)s created.")
         assert any("model's name" in comment for comment in message.auto_comments), locale
@@ -90,11 +79,6 @@ def test_mo_matches_po(locale):
 
 
 def placeholder_mismatches(message):
-    """Every msgstr form's set of (name, conversion) placeholders, compared
-    against its own msgid/msgid_plural text. A singular form may omit
-    %(num)d only when the English singular msgid also lacks it (e.g.
-    "%(num)d row" has %(num)d in its own text, only some sentences don't).
-    Returns a list of (msgid, msgstr index, expected, found) mismatches."""
     if not message.id:
         return []
     if isinstance(message.id, tuple):
@@ -120,15 +104,11 @@ def test_translations_keep_every_placeholder(locale):
 
 
 def test_placeholder_checker_catches_a_dropped_placeholder():
-    """Proof the checker bites: a msgstr that silently drops %(num)d must fail."""
     message = Message(("%(num)d row", "%(num)d rows"), string=("%(num)d ligne", "lignes"))
     assert placeholder_mismatches(message)
 
 
 def test_placeholder_checker_catches_a_changed_conversion():
-    """Proof the checker bites: swapping %(num)d for %(num)s (same name,
-    different conversion) must fail -- this is exactly what the old
-    %\\((\\w+)\\)s-only regex could not see."""
     message = Message(("%(num)d row", "%(num)d rows"), string=("%(num)s ligne", "%(num)d lignes"))
     assert placeholder_mismatches(message)
 

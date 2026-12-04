@@ -37,7 +37,7 @@ def test_csv_export_respects_search_filter_and_not_pagination():
 
     response = client.get("/admin/users/export/csv?search=john")
     lines = response.text.strip().splitlines()
-    assert len(lines) == 2  # header + exactly the one match, not paginated to 25
+    assert len(lines) == 2
     assert "john@example.com" in lines[1]
 
 

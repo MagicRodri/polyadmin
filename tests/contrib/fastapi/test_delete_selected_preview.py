@@ -1,5 +1,3 @@
-"""delete_selected's confirmation page when the ModelAdmin previews deletes."""
-
 from collections.abc import Sequence
 
 from polyadmin.core.action import action

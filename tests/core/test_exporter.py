@@ -32,7 +32,6 @@ def test_csv_exporter_streams_one_row_at_a_time():
     exporter = CSVExporter()
 
     chunks = list(exporter.stream(admin, user_admin, user_admin.get_queryset(), user_admin.list_display))
-    # header + 3 rows = 4 chunks, each yielded separately
     assert len(chunks) == 4
 
 

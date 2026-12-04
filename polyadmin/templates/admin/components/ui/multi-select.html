@@ -1,45 +1,11 @@
 {% from "admin/components/icons.html" import icon %}
-{# MultiSelect: a searchable Command-style list over a many-to-many
-   relation's options, with the current selection shown as removable
-   chips on the trigger.
-
-   Same job as Django admin's filter_horizontal permissions widget -- a
-   long option list is unusable until you can type at it -- built from
-   shadcn's Combobox/Command idiom rather than Django's two-pane layout,
-   which needs more width than a form column has.
-
-   Filtering is client-side, unlike the relation combobox: a
-   many-to-many's options are already in the page in full, so a
-   round-trip per keystroke would be pure latency.
-
-   It posts one hidden input per selection under the field's own name,
-   exactly what a <select multiple> posts, so the handler cannot tell
-   the difference. An empty selection posts nothing, again matching the
-   native control.
-
-   Values and labels ride in on data-value/data-label and are read back
-   via $el.dataset, never interpolated into an Alpine expression.
-
-   Args:
-     name         form field name
-     options      [(value, label, selected), ...]
-     placeholder  shown when nothing is chosen
-     disabled     bool #}
 {% macro multi_select(name, options, placeholder=_("Select…"), disabled=false, compact=false) %}
-{# Focus stays in the search box -- typing is the point of this control
-   -- and the arrow keys move a highlight the input reports through
-   aria-activedescendant. Moving real focus into the list would mean you
-   could not keep typing. #}
-{# hydrate on the next tick: the options live in a teleported template
-   (see the popover below), which Alpine mounts after x-init runs, so
-   reading $refs.options now would find nothing and the control would
-   open with no selection. #}
+{# Focus stays in the search box so typing continues; the arrows move a highlight. #}
+{# Next tick: the options live in a teleported template Alpine mounts after x-init. #}
 <div class="{{ ui('combobox') }}" x-data="adminMultiSelect()" x-init="$nextTick(() => hydrate())"
      x-id="['ms-option', 'ms-listbox']"
      @keydown.escape="closeToTrigger()" @click.outside="$refs.popover.contains($event.target) || close()">
-  {# Real inputs rather than one comma-joined value: the server already
-     speaks "repeated field name", and joining would mean inventing a
-     separator some primary key eventually contains. #}
+  {# Real inputs, not a joined value: some primary key would eventually contain the separator. #}
   <template x-for="item in selected" :key="item.value">
     <input type="hidden" name="{{ name }}" :value="item.value">
   </template>
@@ -54,9 +20,7 @@
       <template x-for="item in selected" :key="item.value">
         <span class="{{ ui('badge', 'secondary') }} {{ ui('multi-select', 'chip') }}">
           <span x-text="item.label"></span>
-          {# Formatted on the server, so a translation's own word order
-             places the {label} marker; Alpine only swaps it for the chip's
-             label, read off the element like every other. #}
+          {# Formatted on the server so a translation's word order places the {label} marker. #}
           <span role="button" tabindex="0" data-remove-label="{{ _('Remove %(label)s', label='{label}') }}"
                 :aria-label="$el.dataset.removeLabel.replace('{label}', () => item.label)"
                 @click.stop="remove(item.value)" @keydown.enter.stop.prevent="remove(item.value)"
@@ -71,14 +35,10 @@
     {{ icon("chevron-down", "size-4 shrink-0 text-muted-foreground") }}
   </button>
 
-  {# Portalled to <body>, as Radix does -- see the relation combobox in
-     ui/field.html for why. #}
   <template x-teleport="body">
   <div x-ref="popover" x-show="open" x-cloak
        x-anchor.bottom-start.offset.4="$refs.trigger"
-       {# A cell trigger is too narrow to size the popover by, so there it
-          only sets a floor and the options decide the width. On a form the
-          popover matches the field. #}
+       {# A cell trigger is too narrow to size the popover by. #}
        x-effect="if (open && $refs.trigger) {
                    {% if compact %}$el.style.width = 'auto'; $el.style.minWidth = $refs.trigger.offsetWidth + 'px';
                    {% else %}$el.style.width = $refs.trigger.offsetWidth + 'px';{% endif %}
@@ -89,9 +49,6 @@
        class="{{ ui('combobox', 'content') }}">
     <div class="{{ ui('multi-select', 'search') }}">
       {{ icon("search", ui('combobox', 'icon')) }}
-      {# role=combobox on the input, not the wrapper: the input is what
-         holds focus, so it is what has to advertise the popup and name
-         the highlighted option. #}
       <input type="text" x-ref="search" x-model="query" autocomplete="off" placeholder="{{ _('Search…') }}"
              role="combobox" aria-autocomplete="list" :aria-expanded="open ? 'true' : 'false'"
              :aria-controls="$id('ms-listbox')" :aria-activedescendant="activeId || null"
@@ -102,10 +59,7 @@
              @keydown.enter.prevent="chooseActive()"
              class="{{ ui('input', 'bare') }}">
     </div>
-    {# The list holds what you can still add: picking an option moves it
-       into a chip on the trigger. So nothing here is ever in a selected
-       state -- hence no check indicator and no aria-selected. The chips
-       are the record of what is chosen. #}
+    {# Picking moves an option into a chip, so nothing here is ever selected. #}
     <div x-ref="options" role="listbox" :id="$id('ms-listbox')" class="{{ ui('multi-select', 'list') }}">
       {% for value, label, selected in options %}
       <div role="option" tabindex="-1" :id="$id('ms-option', {{ loop.index0 }})"
@@ -116,8 +70,6 @@
         <span class="truncate">{{ label }}</span>
       </div>
       {% endfor %}
-      {# Two different emptinesses, and saying "No matches" for the
-         second one would be a lie. #}
       <div x-show="!availableCount()" x-cloak class="{{ ui('combobox', 'empty') }}"
            x-text='query.trim() ? {{ _("No matches.")|tojson }} : {{ _("Everything is selected.")|tojson }}'></div>
     </div>
@@ -128,25 +80,16 @@
 
 {% macro multi_select_script() %}
 <script>
-  // Idempotent global, same pattern as window.adminCalendar
-  // (ui/calendar.html) -- a form may have several many-to-many fields,
-  // but only the first copy defines the factory.
+  // Idempotent global: only the first included copy defines the factory.
   window.adminMultiSelect = window.adminMultiSelect || function () {
-    // Single space-free class, toggled with classList rather than an
-    // x-bind: the options are server-rendered, not in an x-for.
+    // classList, not x-bind: the options are server-rendered, not in an x-for.
     var ACTIVE = "{{ ui('combobox', 'item-active') }}";
     return {
       open: false,
       query: "",
-      // The highlighted (not chosen) option, named by the search
-      // input's aria-activedescendant while focus stays in the input.
       activeEl: null,
       activeId: "",
-      // [{value, label}], seeded from whichever options the server
-      // marked data-selected. The DOM is the source of truth at load for
-      // the same reason the relation combobox reads its initial value
-      // off the rendered input: no server state has to survive a trip
-      // through a JS literal.
+      // Seeded from the DOM: no server state exists for the selection.
       selected: [],
 
       hydrate() {
@@ -173,22 +116,17 @@
         this.selected = this.selected.filter(function (item) { return item.value !== value; });
       },
 
-      // Substring match on the label, the same rule the server-side
-      // /lookup route applies for the autocomplete combobox.
+      // The same substring rule the server-side /lookup applies.
       matches(el) {
         var q = this.query.trim().toLowerCase();
         return q === "" || (el.dataset.label || "").toLowerCase().indexOf(q) !== -1;
       },
 
-      // Still addable: matches the search *and* isn't already chosen.
       available(el) {
         return this.matches(el) && !this.has(el.dataset.value);
       },
 
-      // The options you could still pick, in document order -- what the
-      // arrow keys walk. Recomputed per call rather than cached: the
-      // search query and the selection both change what is available,
-      // and both change while the list is open.
+      // Recomputed per call: the query and the selection both change while the list is open.
       availableEls() {
         var self = this;
         return Array.from(this.$refs.options.children).filter(function (el) {
@@ -221,8 +159,7 @@
         this.setActive(opts[i]);
       },
 
-      // Picking removes the option from the available list, so the
-      // highlight has to move rather than sit on a now-hidden row.
+      // Picking hides the option, so the highlight has to move.
       pick(el) {
         var opts = this.availableEls();
         var next = opts[opts.indexOf(el) + 1] || opts[opts.indexOf(el) - 1] || null;
@@ -245,7 +182,6 @@
 
       closeToTrigger() { var wasOpen = this.open; this.close(); if (wasOpen) this.$refs.trigger.focus(); },
 
-      // Distinct from toggle(el), which adds or removes one option.
       toggleOpen() { if (this.open) { this.close(); } else { this.openList(); } },
     };
   };

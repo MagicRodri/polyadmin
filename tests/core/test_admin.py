@@ -15,7 +15,7 @@ class UserAdmin(ModelAdmin):
 
 class OtherUserAdmin(ModelAdmin):
     model = User
-    slug = "users"  # collides with UserAdmin's default slug
+    slug = "users"
 
 
 async def _noop_handler(ctx):

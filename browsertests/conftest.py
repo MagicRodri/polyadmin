@@ -27,9 +27,7 @@ def _port_is_free():
 
 
 def _wait_until_listening(timeout=120):
-    """Poll the socket rather than fetching a URL: an HTTP probe cannot
-    tell the app's own response from a proxy's, and accepting any status
-    let the fixture yield before the server existed."""
+    # A socket poll: an HTTP probe cannot tell the app's response from a proxy's.
     deadline = time.time() + timeout
     while time.time() < deadline:
         if not _port_is_free():
@@ -62,8 +60,7 @@ def app_server():
     if not _port_is_free():
         pytest.fail(f"port {PORT} is already in use; stop whatever is on it")
 
-    # start_new_session so the whole process group can be signalled:
-    # uvicorn's workers are children that would keep holding the port.
+    # start_new_session so the whole process group, uvicorn's workers included, can be signalled.
     process = subprocess.Popen(
         [python, "-m", "uvicorn", "main:app", "--port", str(PORT)],
         cwd=EXAMPLE_DIR,
@@ -98,8 +95,7 @@ def _sign_in(page, credentials):
     page.fill("#login-identifier", email)
     page.fill("#login-password", password)
     page.click("form:has(#login-identifier) button[type=submit]")
-    # A failed sign-in leaves the form up, which would make every
-    # assertion after it vacuous.
+    # A failed sign-in leaves the form up, making every later assertion vacuous.
     expect(page).not_to_have_url("**/login**")
 
 

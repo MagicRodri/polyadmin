@@ -1,4 +1,3 @@
-"""HTMX-aware response helpers."""
 from __future__ import annotations
 
 import json
@@ -28,10 +27,7 @@ def set_flash(response: Response, level: str, text: str) -> None:
 
 
 def pop_flash(request: Request) -> list[dict[str, Any]]:
-    """Read pending flash messages. Does not clear the cookie itself --
-    callers should call `clear_flash` on whichever response they end up
-    returning, once they know they've consumed the messages.
-    """
+    # Callers clear the cookie once they know the messages were consumed.
     raw = request.cookies.get(_FLASH_COOKIE)
     if not raw:
         return []
@@ -46,11 +42,7 @@ def clear_flash(response: Response) -> None:
 
 
 def redirect(request: Request, url: str) -> Response:
-    """Redirect that works for both a normal browser navigation and an
-    HTMX request: a plain 303 in the former case, an `HX-Redirect`
-    response in the latter -- htmx otherwise treats a redirected AJAX
-    response as content to swap in, not a page navigation.
-    """
+    # htmx would swap a redirected response in as content, so it gets HX-Redirect.
     if is_htmx_request(request):
         response = HTMLResponse("", status_code=200)
         response.headers["HX-Redirect"] = url
@@ -59,8 +51,6 @@ def redirect(request: Request, url: str) -> Response:
 
 
 def content_disposition(filename: str) -> str:
-    """An attachment header carrying the name twice: an ASCII fallback for old
-    clients, and the RFC 5987 `filename*` every current browser prefers."""
     fallback = "".join(ch for ch in filename if 0x20 <= ord(ch) < 0x7F and ch not in '"\\') or "download"
     return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='!#$&+.^_`|~-')}"
 

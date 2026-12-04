@@ -1,11 +1,3 @@
-"""Admin: the root object mounted by the host application.
-
-Owns the ModelAdmin registry, the AdminPage registry (custom routes
-registered via `route()`), and the authenticator/authorizer/dashboard
-wiring. CRUD/page route generation and template/static configuration
-live in the framework adapters (e.g. polyadmin.contrib.fastapi), not here.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -17,8 +9,6 @@ from polyadmin.core.page import AdminPage, PageHandler
 
 
 class Admin:
-    """Root admin application: owns the ModelAdmin and AdminPage registries."""
-
     def __init__(
         self,
         model_admins: Iterable[ModelAdmin] = (),
@@ -49,24 +39,10 @@ class Admin:
         self.site_title = site_title
         self.site_logo_url = site_logo_url
         self.site_favicon_url = site_favicon_url
-        # Opt-out, never opt-in: a security control that defaults to off
-        # is one nobody turns on. The token cookie is still minted when
-        # this is set, so templates and custom pages behave identically.
+        # Opt-out on purpose: a security control must never be opt-in.
         self.disable_csrf = disable_csrf
-        # When set, receives an entry for every create, update, delete
-        # and action. None means nothing is recorded -- the framework
-        # does not store a log itself. See core/audit.py.
         self.audit_logger = audit_logger
-        # When set, mounts the built-in login page and makes an
-        # unauthenticated request redirect there instead of returning
-        # 401. None leaves both behaviours off -- see core/login.py.
         self.login_backend = login_backend
-        # Internationalisation -- see polyadmin/i18n and docs/i18n.md. The
-        # defaults serve English plus every framework catalog (fr, ru),
-        # resolved per request, with the language switcher shown.
-        # locale_resolver(request, principal) gets the request's
-        # authenticated principal on every page, login and error pages
-        # included -- None only without a session or an authenticator.
         self.default_locale = default_locale
         self.locales = list(locales)
         self.locale_resolver = locale_resolver
@@ -110,10 +86,6 @@ class Admin:
         methods: tuple[str, ...] = ("GET", "POST"),
         show_in_nav: bool = True,
     ) -> AdminPage:
-        """Register a custom admin page -- for functionality that isn't
-        resource CRUD (reports, wizards, internal tools). See
-        docs/routing.md.
-        """
         page = AdminPage(
             path,
             handler,

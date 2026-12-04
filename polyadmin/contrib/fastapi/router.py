@@ -1,12 +1,3 @@
-"""FastAPI adapter: mounts an Admin as an APIRouter.
-
-    app.include_router(create_router(admin, base_path="/admin"), prefix="/admin")
-
-`base_path` must match the `prefix` passed to `include_router` — it's
-used to build the links rendered inside templates (nav, pagination,
-redirects). The two aren't derived from each other because the router
-is built before FastAPI knows where it will be mounted.
-"""
 from __future__ import annotations
 
 from html import escape
@@ -44,6 +35,7 @@ from polyadmin.templating import Renderer
 DEFAULT_EXPORTERS = [CSVExporter(), XLSXExporter()]
 
 
+# base_path must match include_router's prefix: the router is built before FastAPI knows where it is mounted.
 def create_router(
     admin: Admin,
     *,
@@ -54,18 +46,12 @@ def create_router(
 ) -> APIRouter:
     i18n = I18n.from_admin(admin)
     renderer = Renderer(template_dirs=template_dirs, i18n=i18n, switcher_enabled=admin.locale_switcher)
-    # route_class, not a dependency: see polyadmin/fastapi/locale.py.
+    # route_class, not a dependency: see locale.py.
     router = APIRouter(route_class=make_admin_route(admin, base_path, i18n, renderer))
 
     mount_static(router, static_dir=static_dir)
 
-    # The login routes go on before anything else, and only when the
-    # application supplied a backend to make them work. They are the
-    # routes that do not authenticate -- requiring a session to reach the
-    # page that creates one is a loop -- so they are also the ones that
-    # must not be shadowed by a ModelAdmin whose slug happens to be
-    # "login". Registering them first is what makes that collision
-    # visible rather than a silently unreachable login page.
+    # First, so no ModelAdmin slug can shadow the routes that skip authentication.
     if admin.login_backend is not None:
         login_get, login_post = build_login_handlers(admin, renderer, base_path)
         router.add_api_route(LOGIN_PATH, login_get, methods=["GET"], include_in_schema=False)
@@ -95,7 +81,6 @@ def create_router(
         principal, error = await authorize(admin, request, base_path, DASHBOARD_VIEW)
         if error:
             return error
-        # No Dashboard configured -- land on the first viewable resource.
         for model_admin in admin.model_admins:
             if model_admin.can_view:
                 return RedirectResponse(f"{base_path}/{model_admin.get_slug()}")

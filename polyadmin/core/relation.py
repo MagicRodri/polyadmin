@@ -1,21 +1,10 @@
-"""Relation: a ForeignKey/OneToOne/ManyToMany field's link to another
-ModelAdmin.
-
-A relation knows how to resolve: which ModelAdmin the related
-object(s) belong to (`target`, a slug looked up on the registry at
-render time -- never a direct reference, so relations don't force
-import-order coupling between ModelAdmins), which of the target's
-fields to show as the display label, and how many related objects
-there are.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
 
-ONE = "one"  # ForeignKey / OneToOne: a single related object (or None)
-MANY = "many"  # ManyToMany: a collection of related objects
+ONE = "one"
+MANY = "many"
 
 
 class Relation:

@@ -42,10 +42,6 @@ def test_unparseable_date_falls_back_to_text():
 
 
 def test_decimal_never_renders_in_scientific_notation():
-    # A Decimal built from scientific-notation input (however it got that
-    # way) must still render fixed-point: the browser-side formatter
-    # counts data-value's fraction digits by splitting on ".", which a
-    # "1E+21" would throw off.
     got = render_value(DecimalField("x"), Decimal("1E+21"))
     assert got == '<span data-format="decimal" data-value="1000000000000000000000">1000000000000000000000</span>'
     assert "E+" not in got and "e+" not in got
@@ -54,20 +50,16 @@ def test_decimal_never_renders_in_scientific_notation():
 @pytest.mark.parametrize(
     ("value", "want"),
     [
-        (100.0, "100"),  # no trailing ".0" -- str(100.0) would render "100.0"
+        (100.0, "100"),
         (1234.5, "1234.5"),
         (0.1, "0.1"),
-        (1e21, "1000000000000000000000"),  # not "1e+21"
-        (1e-7, "0.0000001"),  # not "1e-07"
+        (1e21, "1000000000000000000000"),
+        (1e-7, "0.0000001"),
         (-2.50, "-2.5"),
     ],
 )
 def test_float_decimals_render_as_shortest_fixed_point(value, want):
-    # Matches Go's decimalText (strconv.FormatFloat(f, 'f', -1, 64)):
-    # the shortest digit string that round-trips to the same float, in
-    # fixed-point, with no forced trailing zero -- Field.parse_form_value
-    # (core/field.py) hands back exactly this type for a "decimal" field,
-    # so any host's float must render identically in both languages.
+    # Matches Go's decimalText (strconv.FormatFloat(f, 'f', -1, 64)).
     assert decimal_display(value) == want
 
 
@@ -77,28 +69,19 @@ def test_a_whole_number_float_balance_renders_without_a_decimal_point():
 
 
 def test_a_decimal_keeps_its_own_precision_unlike_a_float():
-    # decimal_display never trims a Decimal's own trailing zeros -- only a
-    # float (which carries no such intent) gets the shortest-form
-    # treatment above.
     assert decimal_display(Decimal("12.50")) == "12.50"
 
 
 def test_image_field_renders_a_thumbnail_linked_to_the_full_image():
-    # list, detail, and inline rows all go through render_field_value, so
-    # a thumbnail here covers all three at once -- see field.html.
     url = "https://example.com/pic.jpg"
     got = render_value(ImageField("x"), url)
 
     thumb = ui("image", "thumb")
     assert f'<img src="{url}"' in got and thumb in got, f"no themed thumbnail in {got!r}"
-    # Clicking through to the original is the only way to see it full
-    # size -- there is no lightbox.
     assert f'<a href="{url}" target="_blank"' in got, f"the thumbnail does not link to the full image: {got!r}"
 
 
 def test_image_field_thumbnail_falls_back_on_load_error():
-    # A dead URL would otherwise show the browser's bare broken-image
-    # icon, which is what the rest of the admin avoids.
     got = render_value(ImageField("x"), "https://example.com/dead.jpg")
 
     fallback = ui("image", "fallback")
@@ -108,15 +91,6 @@ def test_image_field_thumbnail_falls_back_on_load_error():
 
 
 def test_image_field_fallback_stays_hidden_despite_inline_flex():
-    # The fallback's own class sets display:inline-flex for once it's
-    # shown, but the browser's default `[hidden] { display: none }` is a
-    # lowest-priority UA rule -- any author stylesheet, including a
-    # Tailwind utility class on the same element, wins over it regardless
-    # of order, so a plain `hidden` attribute is not actually hidden
-    # here. Confirmed live with Playwright against the real Tailwind CDN
-    # build: the fallback rendered a real 32x32 box even though `hidden`
-    # was present. An inline style, not the attribute, has to be the one
-    # holding it closed.
     got = render_value(ImageField("x"), "https://example.com/pic.jpg")
     assert " hidden>" not in got and " hidden " not in got, (
         f"the fallback relies on the hidden attribute, which a display utility class on the same element overrides: {got!r}"
@@ -134,9 +108,6 @@ def render_input(field, value):
 @pytest.mark.parametrize(
     ("field", "value", "want"),
     [
-        # A date or datetime-local input discards anything but its own ISO
-        # form: str() of an aware datetime carries an offset (and a space),
-        # which datetime-local rejects.
         (DateField("x"), date(2019, 3, 1), 'value="2019-03-01"'),
         (DateField("x"), datetime(2019, 3, 1, 9, 5, tzinfo=timezone.utc), 'value="2019-03-01"'),
         (DateTimeField("x"), datetime(2019, 3, 1, 9, 5, 30, tzinfo=timezone(timedelta(hours=2))), 'value="2019-03-01T09:05"'),
@@ -151,6 +122,4 @@ def test_date_inputs_are_filled_with_their_iso_form(field, value, want):
 
 
 def test_image_field_form_input_is_a_url_input():
-    # No upload handling yet -- the form just takes the image's URL, with
-    # the browser's own URL validation.
     assert 'type="url"' in render_input(ImageField("x"), "")

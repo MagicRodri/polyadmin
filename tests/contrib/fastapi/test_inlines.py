@@ -20,8 +20,6 @@ from polyadmin.ui import ui
 from tests.conftest import csrf
 
 ORG_RELATION = Relation("organization", target="organizations", display_field="name")
-# Reuses the organizations admin as its target: the widget only cares
-# that a relation resolves to (pk, label) pairs.
 TEAMS_RELATION = Relation("teams", target="organizations", display_field="name")
 
 
@@ -37,8 +35,6 @@ class User:
         self.email = email
         self.is_active = is_active
         self.organization = organization
-        # A many-to-many so the tabular inline is exercised with a
-        # multi-valued cell -- the case the ScrollArea exists for.
         self.teams = list(teams)
 
 
@@ -174,11 +170,6 @@ def test_inline_section_readonly_on_detail_page():
     assert response.status_code == 200
     assert 'id="inline-users"' in response.text
     assert "a@example.com" in response.text
-    # Bounded at the page's own action bar, not just "everything after
-    # the marker": the parent's record-action forms render further down
-    # the same page and carry hidden inputs of their own, which would
-    # make the assertion below fail for a reason that has nothing to do
-    # with the inline section.
     section = response.text.split('id="inline-users"')[1]
     section = section.split(ui("page", "actions"))[0]
     assert "<input" not in section
@@ -190,20 +181,17 @@ def test_readonly_tabular_inline_links_each_row_from_its_primary_key():
 
     section = client.get(f"/admin/organizations/{org.id}").text.split('id="inline-users"')[1]
     table = section.split("</table>")[0]
-    # <th[\s>], not "<th": that would count the <thead> too.
+    # <th[\s>], not "<th", which would count <thead> too.
     header_cells = len(re.findall(r"<th[\s>]", table.split("</thead>")[0]))
     row = table.split("<tbody")[1].split("</tr>")[0]
     cells = row.split("<td")[1:]
 
-    # The id cell opens the record, so there is no trailing View column.
     assert f'href="/admin/users/{users[0].id}"' in cells[0]
     assert ">View</a>" not in row
     assert header_cells == len(cells), "the header and the row disagree on the column count"
 
 
 def test_a_readonly_inline_never_nests_a_link_in_a_relation_cell():
-    """The reason the row link used to be its own column: a relation cell
-    renders as a link already, and <a> inside <a> is invalid."""
     client, org_admin, user_admin = make_client()
     org, _ = seed_org_with_users(org_admin, user_admin, "a@example.com")
 
@@ -397,7 +385,7 @@ def test_inline_fk_field_must_target_parent_raises():
         slug = "organizations"
         form_fields = ["name"]
         fields = [StringField("name", required=True)]
-        inlines = [TabularInline("users", "email")]  # "email" isn't a relation field at all
+        inlines = [TabularInline("users", "email")]
 
         def get_queryset(self):
             return []

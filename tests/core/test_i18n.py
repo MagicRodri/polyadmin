@@ -23,7 +23,6 @@ from polyadmin.i18n import (
 
 
 def write_catalog(root, locale, entries, *, domain="polyadmin", plural_forms=None):
-    """Compile a tiny .mo with the stdlib-compatible layout, no Babel needed."""
     from tests.core.mo import write_mo
 
     target = root / locale / "LC_MESSAGES"
@@ -37,8 +36,7 @@ RU_PLURALS = "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 
 
 def test_missing_translation_falls_back_to_english(tmp_path):
     tr = GettextTranslator([(write_catalog(tmp_path, "fr", {"Save": "Enregistrer"}), "polyadmin")])
-    # "Cancel" won't do here: the framework's own shipped fr catalog now
-    # legitimately translates it, so use a msgid that exists nowhere.
+    # Never a real msgid, so it cannot collide with a shipped catalog entry.
     assert tr.gettext("fr", "This msgid does not exist anywhere") == "This msgid does not exist anywhere"
     assert tr.gettext("de", "Save") == "Save"
     assert tr.gettext("fr", "Save") == "Enregistrer"
@@ -50,13 +48,10 @@ def test_empty_msgid_is_not_the_catalog_header(tmp_path):
 
 
 def test_later_host_catalog_overrides_earlier_ones(tmp_path):
-    """Ruling R8: later wins, as in Go -- standard override layering."""
     first = write_catalog(tmp_path / "a", "fr", {"Save": "Sauvegarder", "Cancel": "Laisser tomber"}, domain="host")
     second = write_catalog(tmp_path / "b", "fr", {"Save": "Enregistrer"}, domain="other")
     tr = GettextTranslator([(first, "host"), (second, "other")])
     assert tr.gettext("fr", "Save") == "Enregistrer"
-    # An earlier catalog still answers what a later one lacks, ahead of
-    # the framework's own ("Annuler").
     assert tr.gettext("fr", "Cancel") == "Laisser tomber"
 
 
@@ -99,9 +94,6 @@ def test_pseudo_translator_only_wraps_the_pseudo_locale(tmp_path):
 
 
 def test_pseudo_translator_leaves_an_already_pseudo_string_alone():
-    # R5: the adapter re-translates a host string returned from code (an
-    # action's message becoming a flash, a rendered validation error).
-    # Re-wrapping it here would double-bracket it, e.g. "[[Délété...]]".
     tr = PseudoTranslator(GettextTranslator())
     already = pseudo("Deleted 1 record.")
     assert tr.gettext(PSEUDO_LOCALE, already) == already
@@ -189,5 +181,4 @@ def test_context_helpers(tmp_path):
 
 
 def test_stdlib_gettext_is_untouched():
-    # The package's `gettext` helper must not shadow the stdlib module.
     assert stdlib_gettext.NullTranslations().gettext("x") == "x"

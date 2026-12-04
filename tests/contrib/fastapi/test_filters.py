@@ -1,5 +1,3 @@
-"""The host-defined filter hook: a filter an application writes itself."""
-
 from datetime import date
 
 from fastapi import FastAPI
@@ -20,11 +18,6 @@ from tests.core.test_model_admin import InMemoryUserAdmin
 
 
 class HostDomainFilter(Filter):
-    """Written the way an application would write one: it subclasses the
-    published base and implements the two methods, borrowing nothing from
-    the framework's own filter types.
-    """
-
     def choices_with_labels(self):
         return [("", "All"), ("example.com", "example.com"), ("other.test", "other.test")]
 
@@ -43,10 +36,6 @@ def _client(user_admin):
 
 
 def test_a_host_defined_filter_narrows_the_list_and_its_export():
-    """The whole point of the hook is that a host filter is not a
-    second-class citizen -- it rides in the same ListRequest as a
-    built-in, so the export and delete_selected's "all N matching" agree
-    with what the table shows."""
     user_admin = InMemoryUserAdmin()
     user_admin.filters = [HostDomainFilter("domain")]
     user_admin.create({"email": "keep@example.com"})
@@ -65,11 +54,6 @@ def test_a_host_defined_filter_narrows_the_list_and_its_export():
 
 
 class RangeUserAdmin(InMemoryUserAdmin):
-    """A user admin with a date field and a DateFilter on it. Declared as a
-    subclass rather than assigned onto an instance: ModelAdmin builds its
-    field map in __init__, so a later `fields` assignment never reaches it.
-    """
-
     list_display = ["id", "email", "joined"]
     fields = [*InMemoryUserAdmin.fields, DateField("joined")]
     filters = [DateFilter("joined")]
@@ -87,8 +71,6 @@ def test_the_date_filter_panel_offers_a_range_form():
     ).text
 
     assert f'name="{RANGE_FROM_FIELD}"' in page, "no range form in the panel"
-    # The form must carry the rest of the list, or applying a range
-    # silently drops the reader's search and sort.
     for want in ('name="search" value="a"', 'name="sort" value="-email"'):
         assert want in page, f"the range form does not carry {want}"
 
@@ -100,7 +82,6 @@ def test_a_range_submission_narrows_the_list():
     inside.joined = date(2026, 2, 1)
     outside.joined = date(2025, 2, 1)
 
-    # Exactly what the form submits, including the blank end.
     page = _client(user_admin).get(
         "/admin/users",
         params={RANGE_FOR_FIELD: "joined", RANGE_FROM_FIELD: "2026-01-01", RANGE_TO_FIELD: ""},
@@ -119,9 +100,6 @@ def test_the_panel_prefills_a_range_it_is_showing():
 
 
 def test_a_set_range_counts_as_an_active_filter():
-    """The badge says how much the panel is hiding without being opened,
-    and Clear-all has to drop a range like any other filter -- a range
-    that survived "Clear all" would be an invisible constraint."""
     user_admin = _range_admin()
     user_admin.create({"email": "a@example.com"})
     page = _client(user_admin).get(
@@ -133,10 +111,6 @@ def test_a_set_range_counts_as_an_active_filter():
 
 
 def test_the_new_filters_narrow_the_export_too():
-    """A filter that narrows the table but not the export turns "all N
-    matching" into a lie, which is the one thing the single-ListRequest
-    design exists to prevent."""
-
     class ExportAdmin(RangeUserAdmin):
         filters = [EmptyFilter("email"), DateFilter("joined")]
 

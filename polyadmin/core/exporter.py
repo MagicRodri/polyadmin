@@ -1,17 +1,3 @@
-"""Exporter: turns a ModelAdmin's list query result into a downloadable
-file. The adapter feeds it the *same* filtered/ordered
-result set `execute_list_query` produced for the list view, so an
-export always represents exactly the dataset the user was looking at,
-respecting the resource's configured columns (`list_display`).
-
-CSV streams row-by-row all the way to the HTTP response and never
-holds more than one row in memory. XLSX is written with openpyxl's
-write-only mode, which avoids materializing a Python object per row
---but the zip container format has to be finalized before any bytes
-go out, so unlike CSV it is buffered once, not chunked, to the client.
-Large XLSX exports should stay reasonable in row count for that reason.
-"""
-
 from __future__ import annotations
 
 import csv
@@ -25,10 +11,6 @@ from polyadmin.core.model_admin import ModelAdmin
 
 
 def cell_value(admin: Admin, field: Field, obj: Any) -> Any:
-    """A field's export-friendly value: relation fields resolve to
-    their target's display label (or a comma-joined list of them for
-    ManyToMany) rather than exporting a raw Python object.
-    """
     value = field.get_value(obj)
     if field.field_type in ("foreignkey", "onetoone"):
         if value is None:
@@ -117,9 +99,7 @@ class XLSXExporter(Exporter):
         sheet.append(header or [field.label for field in fields])
         for obj in objects:
             row = [cell_value(admin, field, obj) for field in fields]
-            # openpyxl only accepts str/int/float/bool/datetime cells --
-            # coerce anything else (None, UUID, dict/list from a JSON
-            # field, ...) to a plain string.
+            # openpyxl accepts only str/int/float/bool/datetime cells.
             sheet.append(
                 [
                     ""

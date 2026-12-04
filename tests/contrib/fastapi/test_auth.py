@@ -76,9 +76,6 @@ def test_all_crud_routes_are_gated():
 
 
 def test_deny_all_authorizer_still_requires_authentication_first():
-    # No authenticator configured (so "principal" is always None) but
-    # DenyAllAuthorizer denies regardless -- confirms authz is checked
-    # even without an authenticator.
     client, _ = make_client(authorizer=DenyAllAuthorizer())
     assert client.get("/admin/users").status_code == 403
 
@@ -95,8 +92,6 @@ def test_edit_and_delete_controls_hidden_without_permission():
 
     response = client.get("/admin/users")
     assert response.status_code == 200
-    # Row actions render as one dropdown-menu's items rather than
-    # standalone icon buttons -- see components/ui/table.html.
     assert ">Edit</span>" not in response.text
     assert ">Delete</span>" not in response.text
     assert ">View</span>" in response.text
@@ -126,19 +121,12 @@ def test_edit_route_still_enforced_even_if_hidden():
 
 
 class OwnRecordsOnly:
-    """The archetypal per-object rule: a principal may change only the
-    record whose email matches their own. It answers on the *resource*
-    it is handed, which is a ModelAdmin for a coarse check and the
-    record itself for the narrow one.
-    """
-
     def __init__(self, email):
         self.email = email
 
     def can(self, principal, permission, resource=None):
         if not hasattr(resource, "email"):
-            # Coarse check: no object in hand, so this cannot decide --
-            # let it through and judge again once the record is loaded.
+            # The coarse check has no object yet; the rule judges again once the record is loaded.
             return True
         return resource.email == self.email
 
@@ -164,8 +152,6 @@ def test_per_object_permission_gates_the_edit_form():
 
 
 def test_per_object_permission_gates_the_edit_post():
-    # The gate has to hold on the write, not only on the form that leads
-    # to it -- a denied principal can post straight to the route.
     client, user_admin, _, theirs = _object_perm_client()
     before = theirs.email
 
@@ -196,15 +182,10 @@ def test_per_object_permission_hides_controls_on_the_detail_page():
     client, _, mine, theirs = _object_perm_client()
     own = client.get(f"/admin/users/{mine.id}").text
     assert "/edit" in own, "own record should offer Edit"
-    # Viewing someone else's record is refused outright by this rule,
-    # which is itself the per-object view check doing its job.
     assert client.get(f"/admin/users/{theirs.id}").status_code == 403
 
 
 class AsyncAuthenticator:
-    """An Authenticator backed by something that needs an event loop --
-    the shape a real HTTP-backed one would take."""
-
     def __init__(self, principal):
         self._principal = principal
 
@@ -214,9 +195,6 @@ class AsyncAuthenticator:
 
 
 def test_async_authenticator_is_awaited_through_every_route():
-    """Regression coverage for the async conversion: every route family
-    (list, detail, create, edit, delete, action) must still authenticate
-    correctly when the Authenticator itself is a coroutine function."""
     client, user_admin = make_client(authenticator=AsyncAuthenticator(Principal(id="u1", is_superuser=True)))
     user = user_admin.create({"email": "john@example.com"})
 

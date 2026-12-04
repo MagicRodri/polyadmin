@@ -1,13 +1,3 @@
-"""Clients and projects, served from SQLite through polyadmin.contrib.sqlalchemy
-rather than from the in-memory repositories in models.py.
-
-The database is a temporary file, created and seeded at import with a
-synchronous engine: uvicorn imports this app inside its running event loop,
-where asyncio.run is not available. The admin then reads it through
-aiosqlite. Client has no relationship back to its projects, so deleting one
-still referenced reaches the database, which refuses it.
-"""
-
 from __future__ import annotations
 
 import atexit
@@ -25,6 +15,7 @@ class Base(DeclarativeBase):
     pass
 
 
+# No relationship back to projects, so deleting a referenced client reaches the database, which refuses it.
 class Client(Base):
     __tablename__ = "clients"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -62,6 +53,7 @@ def _foreign_keys_on(dbapi_connection, _record) -> None:
     cursor.close()
 
 
+# Seeded with a sync engine: uvicorn imports the app inside its running loop, where asyncio.run is unavailable.
 def open_projects_database() -> async_sessionmaker:
     fd, path = tempfile.mkstemp(prefix="polyadmin-example-", suffix=".sqlite")
     os.close(fd)

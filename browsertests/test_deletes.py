@@ -1,10 +1,3 @@
-"""The delete preview in a real browser, on the example app's seed data.
-
-The organization and role pages read seeded records without changing
-them; every test that deletes something creates what it deletes first,
-so the other files' tests still find the seed intact.
-"""
-
 import re
 import uuid
 
@@ -22,7 +15,7 @@ def create_organization(page, name):
 
 
 def test_organization_delete_lists_its_users(admin_page):
-    admin_page.goto(f"{ADMIN_URL}/organizations/4/delete")  # Initech
+    admin_page.goto(f"{ADMIN_URL}/organizations/4/delete")
     expect(admin_page.get_by_text("This will also delete")).to_be_visible()
     expect(admin_page.get_by_role("link", name="samir@example.com")).to_be_visible()
 
@@ -40,7 +33,7 @@ def test_deleting_an_organization_removes_it(admin_page):
 
 
 def test_an_assigned_role_cannot_be_deleted(admin_page):
-    admin_page.goto(f"{ADMIN_URL}/roles/2/delete")  # Billing
+    admin_page.goto(f"{ADMIN_URL}/roles/2/delete")
     expect(admin_page.get_by_text("This can't be deleted")).to_be_visible()
     expect(admin_page.locator("#delete-confirm")).to_have_count(0)
 

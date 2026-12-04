@@ -1,6 +1,3 @@
-"""ClientAdmin and ProjectAdmin: SQLAlchemy-backed resources, no repository
-and no data-access hooks of their own."""
-
 from __future__ import annotations
 
 from sql_models import Client, Project

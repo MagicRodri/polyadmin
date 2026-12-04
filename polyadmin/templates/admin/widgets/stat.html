@@ -1,10 +1,3 @@
-{# Headline number plus period-over-period change.
-
-   Green/red here are deliberate, unlike in widgets/donut.html which
-   avoids them: a delta really is a good/bad signal, so it reads in the
-   same colours as a success/danger toast. The arrow carries the
-   direction too, so the meaning survives for anyone who cannot separate
-   the two hues. #}
 {% from "admin/components/icons.html" import icon %}
 <div class="flex items-end justify-between gap-3">
   <p class="{{ ui('text', 'metric') }}">{{ widget_data.value }}</p>

@@ -44,8 +44,6 @@ def test_render_list_pagination_links():
     html = Renderer().render_list(admin, user_admin, page)
 
     assert "Page 2 of 2" in html
-    # page=1 is the implied default, so the first/previous jumps are the
-    # bare list URL rather than an explicit page=1.
     assert "page=3" not in html
     assert "Rows per page" in html
 
@@ -116,12 +114,9 @@ def test_resource_specific_template_beats_generic_default(tmp_path):
     assert html == "USERS-ONLY LIST TEMPLATE"
 
 
-# `_` and `ngettext` return plain text, so autoescape escapes a translation
-# at output like any other string, and `|tojson` serialises the raw text.
 
 
 def render_in(locale, source, *, tmp_path=None, entries=None, plural_forms=None, **context):
-    """Render `source` in `locale`, with an optional host catalog for it."""
     catalogs = []
     if entries:
         catalogs = [(write_catalog(tmp_path, locale, entries, domain="host", plural_forms=plural_forms), "host")]
@@ -133,7 +128,6 @@ def render_in(locale, source, *, tmp_path=None, entries=None, plural_forms=None,
 
 
 def test_a_host_string_with_a_percent_sign_renders_as_is():
-    # No arguments, no formatting -- as with Go's t.
     assert render_in("en", "{{ _(label) }}", label="Discount (%)") == "Discount (%)"
     assert render_in("en", "{{ _(label) }}", label="100% done") == "100% done"
 
@@ -161,16 +155,11 @@ def test_ngettext_picks_the_plural_form_and_binds_num(tmp_path):
     source = """{% for n in counts %}{{ ngettext("%(num)d record", "%(num)d records", n) }};{% endfor %}"""
     html = render_in("ru", source, tmp_path=tmp_path, entries=entries, plural_forms=RU_PLURALS, counts=[1, 3, 5])
     assert html == "1 запись;3 записи;5 записей;"
-    # Further placeholders ride alongside the bound count.
     html = render_in("en", """{{ ngettext("%(n)s of %(num)d row", "%(n)s of %(num)d rows", 3, n="<n>") }}""")
     assert html == "&lt;n&gt; of 3 rows"
 
 
 def test_marker_fills_use_a_function_replacement():
-    """String.replace with a string replacement expands "$&", "$1" and the
-    like, so a record label containing "$&" would come out mangled. Every
-    client-side fill of a {marker} must pass a function. Mirrors Go's
-    TestMarkerFillsUseAFunctionReplacement."""
     fill = re.compile(r"""\.replace\('\{\w+\}',\s*([^,]*?)\)\"""")
     found = []
     for path in FRAMEWORK_TEMPLATES_DIR.rglob("*.html"):

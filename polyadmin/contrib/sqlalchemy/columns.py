@@ -1,6 +1,3 @@
-"""Column introspection: the Field a column implies, and coercion of submitted
-form values into the column's Python type."""
-
 from __future__ import annotations
 
 from datetime import date, datetime

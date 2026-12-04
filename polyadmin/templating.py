@@ -1,10 +1,3 @@
-"""Renderer: turns a ModelAdmin plus data into an HTML page.
-
-Templates resolve in three levels: an explicit override, then the application
-directories in the order given, then this package's own. `render_list_fragment`
-and `render_form_fragment` render the inner region alone for htmx swaps,
-sharing the full page's TemplateContext builder so the two never drift apart.
-"""
 from __future__ import annotations
 
 import logging
@@ -46,7 +39,7 @@ _ISO_DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[
 
 
 def iso_date(value: Any) -> str | None:
-    """YYYY-MM-DD, the only form the browser-side formatter reads for a date."""
+    # The only form the browser-side formatter reads for a date-only value.
     if isinstance(value, datetime):
         return value.date().isoformat()
     if isinstance(value, date):
@@ -57,9 +50,7 @@ def iso_date(value: Any) -> str | None:
 
 
 def iso_datetime(value: Any) -> str | None:
-    """ISO 8601 with its offset when aware; a naive value stays naive and is
-    shown as wall-clock time.
-    """
+    # A naive value stays naive and is shown as wall-clock time.
     if isinstance(value, datetime):
         return value.isoformat(timespec="seconds")
     if isinstance(value, str) and _ISO_DATETIME.match(value):
@@ -93,9 +84,6 @@ def data_cell(column: Any, value: Any) -> Markup:
 
 
 def _data_cell(column: Any, value: Any) -> Markup:
-    """One DataTable cell, rendered per its column's format. Numbers carry
-    their raw value for theme.html's locale formatter, so they read in the
-    viewer's locale; the Go adapter's dataCellHTML emits the same markup."""
     if value is None or value == "":
         if column.empty:
             return Markup('<span class="{}">{}</span>').format(ui("badge", "secondary"), gettext(column.empty))
@@ -119,14 +107,7 @@ def _data_cell(column: Any, value: Any) -> Markup:
 
 
 def form_value(value: Any, field_type: str) -> str:
-    """A field's value as its form control's value attribute.
-
-    A date or datetime-local input discards anything but its own ISO form
-    -- str() of an aware datetime carries an offset and a space -- so a
-    date is written as YYYY-MM-DD and a datetime as YYYY-MM-DDTHH:MM, its
-    wall-clock time, as the input shows it. None is empty; anything else
-    (a string posted back after a validation error) is shown as given.
-    """
+    # Date inputs discard anything but their own ISO form.
     if value is None:
         return ""
     if field_type == "date" and isinstance(value, date):
@@ -138,21 +119,7 @@ def form_value(value: Any, field_type: str) -> str:
 
 
 def decimal_display(value: Any) -> str:
-    """Fixed-point text for a decimal value -- never the scientific notation
-    plain str() can fall into (a Decimal built from scientific-notation
-    input, or any sufficiently large/small float), which would throw off
-    the browser-side formatter's fraction-digit count.
-
-    A Decimal is shown exactly as the host gave it -- format(value, "f")
-    only changes notation, never precision, so a host's Decimal("12.50")
-    keeps its two places. A float carries no such intended precision (it
-    is what Field.parse_form_value hands back for the "decimal" field
-    type -- see core/field.py), so it is shown with the shortest digit
-    string that round-trips back to the same float, in fixed-point, with
-    no trailing ".0" -- the same contract as Go's decimalText, which uses
-    strconv.FormatFloat(f, 'f', -1, 64). Anything else (an int) falls back
-    to plain str().
-    """
+    # Never scientific notation, which the browser-side formatter cannot read.
     if isinstance(value, Decimal):
         return format(value, "f")
     if isinstance(value, float):
@@ -161,17 +128,7 @@ def decimal_display(value: Any) -> str:
 
 
 def _shortest_fixed_point(value: float) -> str:
-    """The shortest decimal string that round-trips back to `value`, in
-    fixed-point notation, with no forced trailing zero.
-
-    repr(value) is Python's own shortest round-tripping form, but it can
-    be scientific notation for a large/small magnitude (repr(1e21) ==
-    "1e+21"); routing it through Decimal expands that to fixed-point
-    without losing or adding digits. What Decimal's own "f" format does
-    add back is a trailing ".0" for a whole number (Decimal("1E+2") formats
-    as "100", but Decimal("100.0") -- what repr(100.0) produces -- formats
-    as "100.0"), so a fractional part of all zeros is stripped afterwards.
-    """
+    # repr is the shortest round-tripping form, but it can be scientific notation.
     text = format(Decimal(repr(value)), "f")
     if "." in text:
         text = text.rstrip("0").rstrip(".")
@@ -180,8 +137,6 @@ def _shortest_fixed_point(value: float) -> str:
 
 @dataclass(frozen=True)
 class LocaleSwitcher:
-    """The language switcher's data; None when it is off."""
-
     options: list[LocaleOption]
     current: str
 
@@ -198,8 +153,7 @@ class Renderer:
         self.i18n = i18n or I18n.from_admin(Admin())
         search_dirs = [str(d) for d in template_dirs] + [str(FRAMEWORK_TEMPLATES_DIR)]
         loader = jinja2.FileSystemLoader(search_dirs)
-        # One environment per locale: the i18n extension installs gettext
-        # per environment, and the request's locale picks one (see `env`).
+        # One environment per locale: the i18n extension installs gettext per environment.
         self._envs = {locale: self._make_env(loader, locale) for locale in self.i18n.supported}
 
     def _make_env(self, loader: jinja2.BaseLoader, locale: str) -> jinja2.Environment:
@@ -212,12 +166,7 @@ class Renderer:
         )
         translator = self.i18n.translator
 
-        # Our own callables, not Jinja's newstyle wrappers: those mark a
-        # translation as Markup, which let a host string through `_()`
-        # unescaped, and always %-format, which broke on a label containing
-        # "%". These return plain text, so autoescape escapes it at output
-        # and `|tojson` sees the raw string. `_()` formats only when given
-        # arguments -- a literal % needs %% only then, as with Go's t.
+        # Not Jinja's newstyle wrappers: they mark translations as Markup and always %-format.
         def translate(message: str, **variables: Any) -> str:
             text = str(translator.gettext(locale, message))
             return text % variables if variables else text
@@ -226,19 +175,10 @@ class Renderer:
             variables.setdefault("num", num)
             return str(translator.ngettext(locale, singular, plural, num)) % variables
 
-        # newstyle=False installs them as they are. `_` is the extension's
-        # alias for `gettext`; pgettext/npgettext are left unset (no template
-        # uses them), as is `{% trans %}`, which nothing uses either.
         env.install_gettext_callables(translate, translate_plural, newstyle=False)
-        # A global rather than a per-template import, so overrides and
-        # custom page/widget templates style with the same vocabulary for
-        # free.
+        # A global so overrides and custom templates share the same vocabulary.
         env.globals["ui"] = ui
-        # The macro default in components/field.html.
         env.globals["DEFAULT_EMPTY_VALUE"] = DEFAULT_EMPTY_VALUE
-        # How many options a tabular inline's listbox shows before it
-        # scrolls. Four keeps the row near the height of the controls
-        # beside it.
         env.globals["INLINE_MULTISELECT_ROWS"] = INLINE_MULTISELECT_ROWS
         env.globals["locale"] = locale
         env.globals["locale_switcher"] = self._switcher(locale)
@@ -250,15 +190,12 @@ class Renderer:
         return env
 
     def _switcher(self, locale: str) -> LocaleSwitcher | None:
-        # Set by create_router from Admin.locale_switcher; a bare Renderer
-        # (tests) shows none.
         if not self.switcher_enabled or len(self.i18n.supported) < 2:
             return None
         return LocaleSwitcher(options=self.i18n.options(), current=locale)
 
     @property
     def env(self) -> jinja2.Environment:
-        """The environment for the current request's locale."""
         return self._envs.get(get_locale()) or self._envs[self.i18n.default]
 
     def render(self, template_name: str, context: dict[str, Any]) -> str:
@@ -435,12 +372,6 @@ class Renderer:
         base_path: str = "/admin",
         refusal: dict[str, Any] | None = None,
     ) -> str:
-        """Renders one inline section standalone: the response body for the inline
-        create/update/delete routes, swapped into `#inline-{child_slug}` by
-        htmx. `sections` is the parent's awaited inline context (built in edit mode,
-        with any redisplay already applied); `refusal` explains a Remove the
-        child's delete_preview blocked.
-        """
         section = next(s for s in sections if s["slug"] == inline.child)
         return self.render(
             "admin/components/inline_fragment.html",
@@ -500,9 +431,7 @@ class Renderer:
         notice: str = "",
         base_path: str = "",
     ) -> str:
-        """The login page. Deliberately not built on base_context: there is no
-        principal (that is the point), no nav, and no trail to sit in.
-        """
+        # Not built on base_context: the login page has no principal, nav or breadcrumbs.
         return self.render(
             "admin/login.html",
             {
@@ -608,24 +537,17 @@ class Renderer:
         return self.render_candidates(model_admin.get_template_candidates("action_result"), context)
 
 
-# A summary of recent activity, not an audit browser: a logger wanting the
-# full trail exposed can surface it where it already lives.
+# A summary of recent activity, not an audit browser.
 HISTORY_LIMIT = 10
 
 
 def _wide_body(inlines) -> bool:
-    """Whether any inline section is tabular. A table needs more than the max-w-xl
-    a column of form fields wants -- squeezing one in is what clipped its row
-    actions -- so such a page gets ui("page", "body-wide").
-    """
+    # A table squeezed into max-w-xl clipped its row actions.
     return any(inline.get("layout") == "tabular" for inline in inlines or [])
 
 
 def _audit_action(action: str) -> str:
-    """How the History panel names what happened. The framework's own verbs are
-    translated; anything else is the name of the Action that ran, an
-    identifier stored in the log, and stays as it is.
-    """
+    # Action names are stored identifiers and stay untranslated.
     from polyadmin.core.audit import AUDIT_CREATE, AUDIT_DELETE, AUDIT_UPDATE
 
     verbs = {AUDIT_CREATE: gettext("create"), AUDIT_UPDATE: gettext("update"), AUDIT_DELETE: gettext("delete")}
@@ -633,11 +555,6 @@ def _audit_action(action: str) -> str:
 
 
 def _history_for(admin: Any, model_admin: Any, obj: Any) -> list[dict[str, str]]:
-    """The record's recent audit entries, or [] when no logger is configured or
-    the one configured cannot read back. Built in the request's locale:
-    "system" and the framework's verbs are translated here; who did it, and
-    when, are data.
-    """
     from polyadmin.core.audit import AuditReader
 
     reader = admin.audit_logger

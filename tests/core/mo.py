@@ -1,10 +1,3 @@
-"""Write a GNU .mo file from a dict, for tests that need a real catalog.
-
-Format: https://www.gnu.org/software/gettext/manual/html_node/MO-Files.html
-Keys are msgids, or (singular, plural) tuples whose value is the list of
-plural translations.
-"""
-
 import struct
 
 

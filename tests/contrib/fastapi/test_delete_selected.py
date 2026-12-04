@@ -1,5 +1,3 @@
-"""The built-in bulk delete."""
-
 from collections.abc import Sequence
 
 from fastapi import FastAPI

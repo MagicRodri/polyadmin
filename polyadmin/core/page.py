@@ -1,11 +1,3 @@
-"""AdminPage: an application-registered admin route with its own
-template and handler, for functionality that isn't resource CRUD
-(reports, wizards, internal tools) -- see docs/routing.md.
-
-Named `AdminPage`, not `Page`, to avoid colliding with
-`polyadmin.core.pagination.Page` (a paginated slice of list results).
-"""
-
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -13,18 +5,12 @@ from typing import Any
 
 from polyadmin.i18n import N_
 
-# String-quoted forward ref: PageContext lives in the FastAPI adapter
-# (polyadmin.contrib.fastapi.pages), and core must not import adapter code.
-# Handlers are async, matching every other FastAPI adapter handler in
-# this framework (see contrib/fastapi/handlers.py's build_* functions).
+# String-quoted: core must not import adapter code.
 PageHandler = Callable[["PageContext"], Awaitable[Any]]  # noqa: F821
 
 
+# Named AdminPage to avoid colliding with polyadmin.core.pagination.Page.
 class AdminPage:
-    """A custom admin page: a path, an application-supplied handler,
-    and the same sidebar-grouping/permission shape a ModelAdmin has.
-    """
-
     def __init__(
         self,
         path: str,
@@ -57,6 +43,4 @@ def _default_label(path: str) -> str:
 
 
 def _default_permission(path: str) -> str:
-    # "/reports/sales" -> "page.reports.sales", the same
-    # dotted shape as resource_permission's "{slug}.{action}".
     return "page." + path.strip("/").replace("/", ".")

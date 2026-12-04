@@ -1,10 +1,3 @@
-"""Field abstraction.
-
-A Field represents a model property plus its admin presentation, not
-merely an HTML input. This module defines the data-level contract that
-context-aware rendering (list/detail/form/filter) builds on.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -55,12 +48,7 @@ class Field:
         return value
 
     def parse_form_value(self, raw: Any) -> Any:
-        """Coerce a raw submitted form value into this field's Python
-        type. An empty string becomes None for every field type so that
-        `required` validation (which treats None and "" the same) still
-        fires; adapters are responsible for feeding booleans in as
-        checkbox presence rather than a raw string.
-        """
+        # Empty becomes None so required validation fires.
         if raw is None or raw == "":
             return None
         if self.field_type == "integer":
@@ -83,7 +71,6 @@ class Field:
         return raw
 
     def validate(self, value: Any) -> list[str]:
-        """Run configured validators, returning a list of error messages."""
         errors: list[str] = []
         if self.required and (value is None or value == ""):
             errors.append(
@@ -94,8 +81,7 @@ class Field:
             try:
                 validator(value)
             except ValueError as exc:
-                # A static English message translates from the host's
-                # catalog; one already translated misses and passes through.
+                # A message already translated misses the catalog and passes through.
                 errors.append(gettext(str(exc)))
         return errors
 
@@ -164,12 +150,6 @@ class PasswordField(Field):
 
 
 class ForeignKeyField(Field):
-    """A single related object. `get_value` returns the
-    related object itself (or None), not a scalar -- rendering resolves
-    its display label via `relation.display_field` on the target
-    ModelAdmin.
-    """
-
     field_type = "foreignkey"
 
     def __init__(self, name: str, *, relation: Relation, **kwargs: Any) -> None:
@@ -177,9 +157,6 @@ class ForeignKeyField(Field):
         self.relation = relation
 
     def get_value(self, obj: Any) -> Any:
-        # A relation with get_related builds the related object from what the
-        # row carries (typically an id and a label read over HTTP); without one
-        # the row's attribute of this field's name is the related object.
         if self.relation.get_related is not None:
             return self.relation.get_related(obj)
         return super().get_value(obj)

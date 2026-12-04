@@ -36,7 +36,6 @@ def test_forbidden_renders_a_page():
     assert response.status_code == 403
     assert "<!doctype html>" in response.text
     assert "403" in response.text
-    # Signed in, so there is somewhere to go back to.
     assert "Back to the admin" in response.text
 
 
@@ -65,7 +64,7 @@ def test_htmx_failure_returns_a_fragment_not_a_page():
 
 def test_csrf_rejection_renders_a_page():
     client = _client(Admin(model_admins=[InMemoryUserAdmin()]))
-    # Deliberately no csrf() helper here: this asserts the rejection.
+    # No csrf() helper: this asserts the rejection.
     response = client.post("/admin/users/create", data={})
     assert response.status_code == 403
     assert "Security check failed" in response.text

@@ -5,29 +5,19 @@
 {% from "admin/components/icons.html" import icon %}
 {% block title %}{{ _(model_admin.get_verbose_name()) }}{% endblock %}
 {% block content %}
-{# Layout comes from ui("page"), shared with the form, so viewing and
-   editing the same record do not jump width or alignment.
-
-   Edit, Delete and the record actions sit below the record, not above
-   it -- the record is what a viewer came to read -- and stay reachable
-   on a long one thanks to the pinned bar. #}
 <div class="{{ ui('page') }}">
   <div class="{{ ui('page', 'body-wide') if wide_body else ui('page', 'body') }}">
     <dl class="{{ ui('card') }} divide-y divide-border">
       {% for name in detail_fields %}
       {% set field = model_admin.get_field(name) %}
       <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3 sm:gap-4">
-        {# A field's help_text deliberately does not appear here: it
-           explains how to fill a field in, which is a question the form
-           answers and this page does not ask. See ui/field.html. #}
+        {# No help_text: it explains filling a field in, which this page does not ask. #}
         <dt class="text-sm font-medium text-muted-foreground">{{ _(field.label) }}</dt>
         <dd class="text-sm text-foreground sm:col-span-2">{{ render_field_value(field, field.get_value(object), model_admin.get_empty_value()) }}</dd>
       </div>
       {% endfor %}
     </dl>
     {% for inline in inlines %}{{ render_inline_section(inline) }}{% endfor %}
-    {# Only rendered when the configured audit logger can read back
-       (core.audit.AuditReader) -- a write-only logger records silently. #}
     {% if history %}
     <div class="{{ ui('history') }}">
       <h2 class="{{ ui('history', 'title') }}">{{ _("History") }}</h2>
@@ -43,9 +33,7 @@
     </div>
     {% endif %}
   </div>
-  {# No Delete here -- it lives on the edit form, so destroying a record
-     is something you opt into by entering edit mode rather than a click
-     away from merely looking at one. #}
+  {# No Delete here: destroying a record means entering edit mode first. #}
   <div class="{{ ui('page', 'actions') }}">
     <div class="{{ ui('page', 'actions-inner-wide') if wide_body else ui('page', 'actions-inner') }}">
       <div class="{{ ui('page', 'actions-primary') }}">
@@ -56,11 +44,7 @@
         </a>
         {% endif %}
         {% for action in actions %}
-        {# w-full sm:w-auto tracks "actions-primary"'s flex-col ->
-           sm:flex-row switch by hand: stretch gives Edit its full width
-           as a direct child, but an action's button is a grandchild --
-           the stretch stops at the <form> -- and would otherwise sit
-           stunted beside a full-width Edit. #}
+        {# w-full sm:w-auto by hand: the stretch stops at the <form>, so the button would not fill the row. #}
         <form method="post" action="{{ base_path }}/{{ model_admin.get_slug() }}/actions/{{ action.name }}"
               {% if action.confirm %}data-confirm="{{ _(action.confirm) }}"{% endif %} {% if action.preview %}data-preview{% endif %}
               onsubmit="return window.adminConfirmSubmit(event, this, this.dataset.confirm)">

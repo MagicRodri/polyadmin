@@ -11,9 +11,6 @@ from tests.core.test_model_admin import InMemoryUserAdmin
 
 
 class AsyncUserAdmin(InMemoryUserAdmin):
-    """Every CRUD hook is a coroutine function -- the shape an HTTP-backed
-    ModelAdmin (e.g. one calling httpx.AsyncClient) actually takes."""
-
     async def get_object(self, pk):
         await asyncio.sleep(0)
         return super().get_object(pk)

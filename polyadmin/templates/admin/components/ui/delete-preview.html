@@ -1,7 +1,3 @@
-{# The delete preview (docs/deletes.md): what else a delete takes out, and
-   why it may be refused. The delete page and the delete_selected
-   confirmation page call delete_preview(); an inline section whose Remove
-   was refused calls delete_refusal() on its own. #}
 {% macro delete_group(group) %}
 <section class="{{ ui('panel') }}">
   <h3 class="{{ ui('text', 'heading') }}">{{ group.heading }}</h3>

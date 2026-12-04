@@ -1,8 +1,3 @@
-"""Strings built in Python code -- validation, flash/success messages,
-error pages, login messages, export headers -- translate from the
-host's catalog.
-"""
-
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -72,10 +67,6 @@ def test_export_headers_are_translated(tmp_path):
 
 
 def test_delete_selected_flash_is_not_double_bracketed_under_pseudo_locale(tmp_path):
-    # R5: build_action_handler re-translates a built-in action's already
-    # -translated result (ModelAdmin.delete_selected returns an ngettext
-    # call's output) before flashing it. Under the pseudo locale that
-    # re-translation must not double-bracket it into "[[...]]".
     users = InMemoryUserAdmin()
     users.create({"email": "a@example.com"})
     admin = Admin(model_admins=[users], pseudo_locale=True)
@@ -90,10 +81,6 @@ def test_delete_selected_flash_is_not_double_bracketed_under_pseudo_locale(tmp_p
 
 
 def test_russian_flash_round_trips_in_an_ascii_cookie():
-    """A cookie value must be ASCII; a translated flash message is not.
-    json.dumps escapes it to \\uXXXX and Starlette quotes the rest, so the
-    Set-Cookie header stays ASCII and reading it back restores the text.
-    Mirrors Go's TestRussianFlashRoundTripsInAnASCIICookie."""
     users = InMemoryUserAdmin()
     app = FastAPI()
     app.include_router(create_router(Admin(model_admins=[users]), base_path="/admin"), prefix="/admin")
@@ -110,11 +97,6 @@ def test_russian_flash_round_trips_in_an_ascii_cookie():
 
 
 def test_framework_defaults_are_translated():
-    """The framework's own fallback strings -- a root page's default label,
-    AllowAllAuthenticator's default display name, the empty admin's notice
-    -- are framework strings like any other and come out translated.
-    Mirrors Go's TestFrameworkDefaultsAreTranslated."""
-
     async def root_page(ctx):
         return ctx.render_string("")
 

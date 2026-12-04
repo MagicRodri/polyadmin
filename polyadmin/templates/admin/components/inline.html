@@ -1,6 +1,3 @@
-{# Inline related records -- see docs/inlines.md. One entry in the
-   `inlines` context list per ModelAdmin.inlines declaration;
-   render_inline_section dispatches on .mode and .layout. #}
 {% from "admin/components/ui/field.html" import render_form_input with context %}
 {% from "admin/components/field.html" import render_field_value with context %}
 {% from "admin/components/icons.html" import icon %}
@@ -11,8 +8,6 @@
 
 {% macro render_inline_section(inline) %}
 <div id="inline-{{ inline.slug }}" class="mt-8">
-  {# Set only by the inline delete route, when the child's delete_preview
-     refused; undefined (and so falsy) everywhere else. #}
   {% if refusal %}<div class="mb-3">{{ delete_refusal(refusal) }}</div>{% endif %}
   <h3 class="{{ ui('text', 'heading') }}">{{ _(inline.label) }}</h3>
   {% if inline.mode == "placeholder" %}
@@ -29,7 +24,6 @@
 </div>
 {% endmacro %}
 
-{# -- stacked, editable ---------------------------------------------- #}
 {% macro render_inline_editable_stacked(inline) %}
 {% for row in inline.rows %}
 <form class="{{ ui('panel') }}"
@@ -77,22 +71,16 @@
 {% endif %}
 {% endmacro %}
 
-{# No <form> element: HTML forbids one as a table row or cell
-   descendant. Save uses hx-post plus hx-include="closest tr", since
-   there is no enclosing <form> to submit. #}
+{# No <form>: HTML forbids one inside a table row, so hx-include="closest tr" submits the row. #}
 {% macro render_inline_table_cell_input(field, value, errors, relation, key="") %}
-{# Called, not quoted. This was a string literal containing Jinja
-   delimiters -- Jinja never re-renders a value, so the raw text landed
-   in the class attribute and every control in an inline edit row
-   rendered unstyled: white on white in dark mode. #}
+{# Called, not quoted: Jinja never re-renders a string literal containing delimiters. #}
 {% set field_classes = ui('input', 'size-sm') %}
 {% set select_classes = ui('select', 'cell') %}
 {% if field.field_type == "boolean" %}
 <input type="checkbox" name="{{ field.name }}" value="true" autocomplete="off" {% if value %}checked{% endif %}
        class="{{ ui('checkbox') }}">
 {% elif field.field_type in ("foreignkey", "onetoone") and relation and relation.autocomplete %}
-{# An autocomplete relation loads no options into the page, so the plain
-   select below would be empty. Same combobox the full form uses. #}
+{# An autocomplete relation loads no options, so the plain select would be empty. #}
 {{ combobox(name=field.name,
             id="combobox-results-" ~ key ~ "-" ~ field.name,
             selected_pk=relation.selected_pk,
@@ -103,10 +91,7 @@
 {{ select(field.name, [(none, "—")] + (relation.options|list if relation else []),
           selected=(relation.selected_pk if relation else none), placeholder="—", compact=true) }}
 {% elif field.field_type == "manytomany" %}
-{# The same shadcn control the full form uses: a trigger with chips and
-   a portalled popover, so a row stays one line tall however many options
-   there are -- the native <select multiple> it replaces had to be capped
-   and scrolled internally to avoid 195px rows. #}
+{# A trigger with chips keeps the row one line tall however many options there are. #}
 {% set m2m = namespace(pairs=[]) %}
 {% for pk, label in (relation.options if relation else []) %}
 {% set m2m.pairs = m2m.pairs + [(pk, label, relation and pk in relation.selected_pks)] %}
@@ -128,13 +113,7 @@
 
 {% macro render_inline_editable_table(inline) %}
 <div class="{{ ui('table', 'wrapper') }}">
-{# The wrapper is overflow-hidden (it owns the rounded border), so
-   without this the table is clipped at the card's edge and the row's own
-   actions become unreachable. Bounded (not the plain list's "scroll")
-   because this sits inside a parent's own page instead of being the
-   page -- many child rows should scroll in place, not stretch it.
-   bg-card (not bg-muted/50) keeps the sticky header opaque over rows
-   scrolling underneath it. #}
+{# The wrapper is overflow-hidden, so without this the row's own actions are clipped. #}
 <div class="{{ ui('table', 'inline-scroll') }}">
 <table class="min-w-full divide-y divide-border">
   <thead class="sticky top-0 z-10 bg-card"><tr>
@@ -188,15 +167,13 @@
   </tbody>
 </table>
 </div>
-{# The empty state sits outside the scroller: there is nothing to
-   scroll, and a centred message inside a scrolling box drifts. #}
+{# Outside the scroller: a centred message inside a scrolling box drifts. #}
 {% if not inline.rows and not inline.add_row %}
 <p class="{{ ui('table', 'empty') }}">{{ _("No %(label)s.", label=_(inline.label)) }}</p>
 {% endif %}
 </div>
 {% endmacro %}
 
-{# -- read-only (detail page) ------------------------------------------ #}
 {% macro render_inline_readonly_stacked(inline) %}
 {% for row in inline.rows %}
 <div class="{{ ui('panel') }}">
@@ -217,13 +194,7 @@
 
 {% macro render_inline_readonly_table(inline) %}
 <div class="{{ ui('table', 'wrapper') }}">
-{# The wrapper is overflow-hidden (it owns the rounded border), so
-   without this the table is clipped at the card's edge and the row's own
-   actions become unreachable. Bounded (not the plain list's "scroll")
-   because this sits inside a parent's own page instead of being the
-   page -- many child rows should scroll in place, not stretch it.
-   bg-card (not bg-muted/50) keeps the sticky header opaque over rows
-   scrolling underneath it. #}
+{# The wrapper is overflow-hidden, so without this the row's own actions are clipped. #}
 <div class="{{ ui('table', 'inline-scroll') }}">
 <table class="min-w-full divide-y divide-border">
   <thead class="sticky top-0 z-10 bg-card"><tr>
@@ -237,16 +208,10 @@
       {% for name in inline.detail_field_names %}
       {% set field = inline.child_admin.get_field(name) %}
       <td class="px-3 py-2 text-sm">
-        {# A relation with several targets renders as a comma-joined run
-           of links, and in a table cell that wraps: one record with
-           three of them made the row three lines tall and widened the
-           column enough to push the row's own actions off the card. #}
+        {# Bounded so a cell with many relations does not push the row's actions off the edge. #}
         {% if field.field_type == "manytomany" %}<span class="{{ ui('scroll-area', 'x') }}">{{ render_field_value(field, field.get_value(row.obj), inline.empty_value) }}</span>
         {% elif name == inline.link_field %}
-        {# The primary key's cell opens the record, so the row needs no
-           column of its own for a View link. Never a relation cell,
-           which is already a link -- nesting one in another is invalid
-           HTML that browsers silently restructure. #}
+        {# Never a relation cell: nesting <a> in <a> is invalid HTML. #}
         <a href="{{ row.detail_url }}" class="{{ ui('text', 'link') }}">{{ render_field_value(field, field.get_value(row.obj), inline.empty_value) }}</a>
         {% else %}{{ render_field_value(field, field.get_value(row.obj), inline.empty_value) }}{% endif %}
       </td>

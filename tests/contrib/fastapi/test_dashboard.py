@@ -123,9 +123,6 @@ def test_dashboard_renders_nested_tabs_panels():
 
 
 def test_dashboard_tabs_leaves_outer_widget_data_intact():
-    # Each panel rebinds `widget_data` inside a `{% with %}` scope; if
-    # that leaked, the second panel -- and the widget after the Tabs --
-    # would render against the first panel's data.
     dashboard = Dashboard(
         widgets=[
             Tabs(
@@ -150,8 +147,6 @@ def test_dashboard_stat_renders_delta_direction():
     response = client.get("/admin")
     assert "$45,385" in response.text
     assert "12.5%" in response.text
-    # A negative delta reads in the destructive token (not a literal
-    # red), so it follows whichever theme is active -- see polyadmin/ui.py.
     assert "text-destructive" in response.text
 
 
@@ -166,9 +161,6 @@ def test_dashboard_renders_timeline():
 
 
 def test_a_long_widget_scrolls_inside_its_own_card():
-    """The dashboard is a grid, so a card that grows with its content
-    drags every card in its row to the same height. The body is bounded
-    instead, and scrolls with the themed scrollbar."""
     rows = [{"email": f"user{i}@example.com"} for i in range(200)]
     client, _ = make_client(Dashboard(widgets=[Table("Recent", columns=["email"], rows=rows)]))
     response = client.get("/admin")
@@ -176,14 +168,10 @@ def test_a_long_widget_scrolls_inside_its_own_card():
     body = ui("widget", "body")
     assert body in response.text, "the widget body is not the bounded scroll box"
     assert "max-h-" in body and "overflow-y-auto" in body
-    # theme.html styles the bar; a bare overflow box would show the
-    # browser's own, which is what the rest of the admin avoids.
     assert "ui-scroll-area" in body
 
 
 def test_a_widget_never_scrolls_sideways():
-    """A card is a fixed column of the dashboard grid. Content wider
-    than it has to wrap, not hand the reader a second scrollbar."""
     rows = [{"email": "a-very-long-address-that-would-not-fit@example.com"}]
     client, _ = make_client(Dashboard(widgets=[Table("Recent", columns=["email"], rows=rows)]))
     response = client.get("/admin")
@@ -198,9 +186,6 @@ def test_a_widget_never_scrolls_sideways():
 
 
 def test_a_widget_owns_only_one_scroll_box():
-    """A table widget used to bring its own overflow container, which
-    inside the bounded body meant two nested scrollers -- and, on a wide
-    table, two visible scrollbars."""
     client, _ = make_client(
         Dashboard(widgets=[Table("Recent", columns=["email"], rows=[{"email": "a@example.com"}])])
     )
@@ -208,5 +193,4 @@ def test_a_widget_owns_only_one_scroll_box():
     body = response.text[response.text.index(ui("widget", "body")) :]
     section = body[: body.index("</table>")]
     assert "overflow-x-auto" not in section, "the table widget still nests its own scroller"
-    # Bounded as it is, the header stays put while the rows move.
     assert "sticky top-0" in section

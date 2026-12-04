@@ -1,15 +1,3 @@
-{# Share-of-total breakdown as a dependency-free SVG ring -- stacked
-   <circle> arcs plus a legend, the same no-charting-library stance as
-   widgets/chart.html.
-
-   Hovering a slice or its legend row highlights both and swaps the
-   ring's centre label. `active` is compared against a plain loop index,
-   never a label, so nothing dynamic is interpolated into the Alpine
-   expression.
-
-   The legend row's highlight stops at the card's content edge rather
-   than bleeding into its padding: the card body is a bounded scroll box
-   (dashboard.html), so that bleed was 8px of horizontal overflow. #}
 <div x-data="{ active: null }" class="flex flex-col items-center gap-6 sm:flex-row">
   <div class="relative h-36 w-36 shrink-0">
     <svg viewBox="0 0 36 36" class="h-36 w-36">

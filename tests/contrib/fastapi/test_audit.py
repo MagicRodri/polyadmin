@@ -12,9 +12,6 @@ from tests.contrib.fastapi.test_actions import ActionableUserAdmin
 
 
 class RecordingLogger:
-    """The write side only -- deliberately not an AuditReader, so the
-    tests can tell the two capabilities apart."""
-
     def __init__(self, error=None):
         self.entries: list[AuditEntry] = []
         self.error = error
@@ -56,8 +53,6 @@ def test_create_update_and_delete_are_recorded():
 
 
 def test_delete_entry_keeps_the_records_label():
-    # The label is captured at write time because the record may be gone
-    # by the time anyone reads the log -- exactly the case for a delete.
     logger = RecordingLogger()
     client, user_admin = audit_client(logger)
     user = user_admin.create({"email": "goodbye@example.com"})
@@ -93,7 +88,6 @@ def test_nothing_is_recorded_when_the_change_is_rejected():
 
 
 def test_a_logger_error_does_not_fail_the_change():
-    # The change already happened; showing an error next to it is a lie.
     logger = RecordingLogger(error=RuntimeError("log is down"))
     client, _ = audit_client(logger)
 
@@ -128,8 +122,6 @@ def test_history_panel_appears_only_for_a_readable_logger():
 
 
 def test_history_panel_translates_the_framework_verbs_but_not_action_names():
-    # "system" and the framework's own verbs are words on the page; an
-    # Action's name is an identifier stored in the log, so it stays as is.
     logger = ReadableLogger()
     client, user_admin = audit_client(logger, pseudo_locale=True)
     user = user_admin.create({"email": "a@example.com"})

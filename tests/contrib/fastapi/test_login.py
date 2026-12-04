@@ -1,5 +1,3 @@
-"""The login page and its gate."""
-
 import asyncio
 
 import pytest
@@ -18,20 +16,10 @@ SESSION_COOKIE = "test_session"
 
 
 class FakeLoginBackend:
-    """A LoginBackend whose session is a single cookie holding the
-    principal's id -- enough to exercise the flow end to end without
-    pulling a real session implementation into the library's tests. It
-    doubles as the Authenticator, which is the pairing the docs describe:
-    one writes the session, the other reads it.
-    """
-
     def __init__(self, password="correct horse"):
         self.password = password
-        # Counters, so a test can tell "the page rendered" from "a
-        # session was actually established".
         self.begins = 0
         self.ends = 0
-        # Simulates a session store that is down.
         self.begin_error = None
 
     def verify_credentials(self, request, identifier, password):
@@ -58,8 +46,7 @@ class FakeLoginBackend:
 def _client(admin):
     app = FastAPI()
     app.include_router(create_router(admin, base_path="/admin"), prefix="/admin")
-    # follow_redirects=False: the redirect itself is what most of these
-    # tests are about.
+    # follow_redirects=False: the redirect itself is what most of these tests check.
     return TestClient(app, follow_redirects=False)
 
 
@@ -140,8 +127,6 @@ def test_login_page_renders_without_the_admin_shell(client):
     page = client.get("/admin/login").text
     for unwanted in ("sidebarOpen", "breadcrumb", "Breadcrumb"):
         assert unwanted not in page, unwanted
-    # But it must still carry the theme, or signing in flashes a light
-    # page at someone who chose dark.
     assert "polyadmin-theme" in page
 
 
@@ -193,8 +178,7 @@ def test_unknown_user_and_wrong_password_are_indistinguishable(client):
     no_such_user = client.post(
         "/admin/login", data={"identifier": "nobody@example.com", "password": "wrong"}, headers=csrf(client)
     ).text
-    # Compare the rendered alert, not the whole page -- the echoed
-    # identifier differs by construction.
+    # The echoed identifier differs by construction, so only the alert is compared.
     assert alert_of(wrong_password) == alert_of(no_such_user)
 
 
@@ -227,20 +211,15 @@ def test_sidebar_offers_sign_out_when_a_login_backend_is_configured(client):
     client.cookies.set(SESSION_COOKIE, "demo")
     page = client.get("/admin/users").text
     assert "Sign out" in page
-    # A form, not a link: see the template's note on GET logouts.
     assert '<form method="post" action="/admin/logout">' in page
 
 
 def _sidebar_footer(page):
-    """The sidebar's footer region, bounded at the rail that follows it."""
     footer = page[page.index(ui("sidebar", "footer")) :]
     return footer[: footer.index('aria-label="Toggle sidebar"')]
 
 
 def test_the_user_menu_holds_actions_only(client):
-    """The trigger the menu opens from sits directly beside it and
-    already shows who you are, so an identity header inside the menu
-    told the reader nothing new."""
     client.cookies.set(SESSION_COOKIE, "demo")
     footer = _sidebar_footer(client.get("/admin/users").text)
 
@@ -251,8 +230,6 @@ def test_the_user_menu_holds_actions_only(client):
 
 
 def test_with_nothing_to_sign_out_of_the_footer_opens_nothing():
-    """With no login backend the menu would hold no items at all, and a
-    trigger that opens an empty box is a dead end."""
     admin = Admin(
         model_admins=[InMemoryUserAdmin()],
         authenticator=AllowAllAuthenticator(Principal(id="demo", display_name="Demo")),
@@ -277,11 +254,6 @@ def test_logout_ends_the_session_and_says_so(client, backend):
     response = client.post("/admin/logout", headers=csrf(client))
     assert backend.ends == 1
     assert response.headers["location"].startswith("/admin/login")
-    # The session must actually be cleared, not merely redirected away
-    # from. Asserted on the Set-Cookie header rather than on the client's
-    # jar: a cookie put there by cookies.set() has no domain, so httpx
-    # will not match the deletion against it -- a test artifact, not
-    # something the browser shares.
     cleared = [c for c in response.headers.get_list("set-cookie") if c.startswith(SESSION_COOKIE + "=")]
     assert cleared, "logout sent no Set-Cookie for the session"
     assert "Max-Age=0" in cleared[0] or "expires=" in cleared[0].lower()
@@ -297,10 +269,6 @@ def test_logout_rejects_get(client, backend):
 
 
 class AsyncFakeLoginBackend:
-    """Every LoginBackend method is a coroutine function -- the shape a
-    real database- or HTTP-backed login (e.g. checking credentials
-    against an async ORM session) actually takes."""
-
     def __init__(self, password="correct horse"):
         self.password = password
         self.begins = 0

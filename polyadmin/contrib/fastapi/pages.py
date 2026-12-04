@@ -1,7 +1,3 @@
-"""FastAPI wiring for AdminPage: a custom admin route with its own
-template and handler, for functionality that isn't resource CRUD
-(reports, wizards, internal tools). See docs/routing.md.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -27,12 +23,6 @@ from polyadmin.templating import Renderer
 
 @dataclass
 class PageContext:
-    """What an AdminPage's handler receives -- the raw Request (for
-    form/query parsing, exactly like any other FastAPI handler) plus
-    render/redirect helpers reusing the framework's own layout, flash
-    cookie, and HTMX-aware redirect.
-    """
-
     admin: Admin
     page: AdminPage
     request: Request
@@ -48,11 +38,6 @@ class PageContext:
         return await self.request.form()
 
     def render(self, template_name: str, *, status_code: int = 200, **extra: Any) -> HTMLResponse:
-        """Render template_name (an application-supplied template
-        extending "admin/base.html", resolved via the same
-        template_dirs search Jinja already uses for resource
-        overrides) inside the shared admin layout.
-        """
         context = {
             **base_context(
                 self.admin,
@@ -63,10 +48,7 @@ class PageContext:
                     {"label": gettext(self.page.label), "url": None, "active": True},
                 ],
                 active_nav_key=f"page:{self.page.path}",
-                # getattr, not attribute access: mirrors the Fiber
-                # adapter's csrfToken(c), which yields "" rather than
-                # failing if a page is somehow rendered outside the
-                # mounted router that sets it.
+                # getattr so rendering outside the mounted router yields "", as in the Fiber adapter.
                 csrf_token=getattr(self.request.state, "csrf_token", ""),
             ),
             "page": self.page,

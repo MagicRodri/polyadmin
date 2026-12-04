@@ -1,5 +1,3 @@
-"""Where an action appears: the list page, the detail page, or both."""
-
 import pytest
 
 from polyadmin.core.action import DELETE_SELECTED_NAME, action
@@ -8,8 +6,6 @@ from tests.core.test_model_admin import InMemoryUserAdmin
 
 
 def method(**options):
-    """A decorated action method, for building a ModelAdmin with type()."""
-
     def handler(self, objects, principal):
         return None
 
@@ -41,7 +37,6 @@ def test_delete_selected_never_reaches_the_detail_page():
 def test_detail_actions_is_an_ordered_allowlist_that_overrides_where():
     ma = make(a=method(), b=method(where="list"), c=method(), detail_actions=["c", "b"])
     assert names(ma.get_detail_actions()) == ["c", "b"]
-    # The list page is unaffected by detail_actions.
     assert names(ma.get_list_actions()) == ["a", "b", "c", DELETE_SELECTED_NAME]
 
 

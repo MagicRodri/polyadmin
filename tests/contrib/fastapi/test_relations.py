@@ -55,9 +55,6 @@ class OrganizationAdmin(ModelAdmin):
 
 
 ORG_RELATION = Relation("organization", target="organizations", display_field="name")
-# teams reuses the organizations admin as its target -- the widget only
-# cares that a relation resolves to (pk, label) pairs, not what the
-# target models.
 TEAMS_RELATION = Relation("teams", target="organizations", display_field="name")
 
 
@@ -121,8 +118,6 @@ def test_list_shows_dash_when_relation_is_none():
     user_admin._next_id = 2
 
     response = client.get("/admin/users")
-    # The em dash itself, not the &mdash; entity: the placeholder is now
-    # a configurable string (empty_value_display) rendered as text.
     assert DEFAULT_EMPTY_VALUE in response.text
 
 
@@ -154,7 +149,7 @@ def test_related_link_hidden_when_target_not_viewable():
     response = client.get("/admin/users/1")
     assert response.status_code == 200
     assert "<a " not in response.text or 'href="/admin/organizations/1"' not in response.text
-    assert "Acme" in response.text  # still shown as plain text, just not linked
+    assert "Acme" in response.text
 
 
 def test_lookup_route_returns_matching_options():
@@ -192,10 +187,6 @@ def test_create_form_shows_relation_select_with_options():
 
     response = client.get("/admin/users/create")
     assert response.status_code == 200
-    # The plain (non-autocomplete) relation field is the reference
-    # design system's Select port (ui/select.html): a hidden input
-    # named after the field, and each choice as a listbox option rather
-    # than an <option>.
     assert 'name="organization"' in response.text
     assert 'data-value="1" data-label="Acme"' in response.text
 
@@ -208,18 +199,13 @@ def test_edit_form_preselects_current_relation():
 
     response = client.get("/admin/users/1/edit")
     assert response.status_code == 200
-    # Hidden input carries the pk; the trigger's initial label text is
-    # the target's own label, not an <option selected>.
     assert f'name="organization" x-ref="hiddenInput" value="{acme.id}"' in response.text
     assert "Acme" in response.text
 
 
 class AutocompleteUserAdmin(UserAdmin):
     autocomplete_fields = ["organization"]
-    # Drop the many-to-many: it targets the same admin and renders every
-    # option inline (that is what a multi-select is), which would defeat
-    # the "an autocomplete field never dumps its target's queryset into
-    # the page" assertion these fixtures exist to make.
+    # The many-to-many renders every option inline, which would defeat the no-dump assertion.
     form_fields = ["email", "organization"]
 
 
@@ -242,8 +228,6 @@ def test_autocomplete_field_renders_combobox_not_select():
     assert 'id="combobox-results-organization"' in response.text
     assert 'hx-get="/admin/organizations/lookup"' in response.text
     assert '<select id="field-organization"' not in response.text
-    # The target's full queryset must not be dumped into the page --
-    # that's the whole point of routing this field through /lookup.
     assert "Acme" not in response.text
 
 
@@ -260,9 +244,6 @@ def test_autocomplete_field_prefills_current_selection_label_on_edit():
 
 
 def multi_select_markup(page):
-    """Just the multi-select component's markup: from its x-data to the
-    next component's, so an assertion about this control can neither be
-    satisfied nor broken by a sibling field."""
     marker = 'x-data="adminMultiSelect()"'
     start = page.index(marker) + len(marker)
     rest = page[start:]
@@ -279,28 +260,17 @@ def test_many_to_many_renders_searchable_multi_select_not_a_native_multiple():
 
     assert "<select multiple" not in text, "expected the native <select multiple> to be gone"
     assert 'x-data="adminMultiSelect()"' in text, "expected the multi-select component"
-    # The list is "what you can still add": a chosen option leaves it for
-    # a chip, so nothing in it is ever in a selected state -- no check
-    # indicator, and no aria-selected to carry.
     assert 'x-show="available($el)"' in text, "expected the list to hide options once chosen"
-    # Scoped to the multi-select's own markup: this form also renders a
-    # ui/select for the foreign key, and that one carries aria-selected
-    # legitimately (its list does show a chosen option).
     ms = multi_select_markup(text)
     assert "aria-selected" not in ms and "aria-multiselectable" not in ms, (
         "expected no selected-state ARIA on a list that never shows selected options"
     )
-    # Every option is in the page -- a many-to-many's list is already
-    # fully rendered, which is what lets the search filter client-side.
     for want in ('data-value="1"', 'data-value="2"', "Acme", "Widgets Inc"):
         assert want in text, f"expected option {want!r} in the page"
     assert 'placeholder="Search…"' in text, "expected the search box"
 
 
 def test_multi_select_remove_label_is_formatted_on_the_server(tmp_path):
-    # The chip's "Remove <label>" is one translated sentence: the server
-    # places a {label} marker wherever the translation puts it, and Alpine
-    # only swaps the marker for the chip's label.
     catalog = write_catalog(tmp_path, "fr", {"Remove %(label)s": "Retirer %(label)s"}, domain="host")
     client, _, _, org_admin = make_client(catalogs=[(catalog, "host")])
     org_admin.create({"name": "Acme"})
@@ -321,8 +291,6 @@ def test_many_to_many_selection_posts_under_the_field_name():
     text = client.get("/admin/users/1/edit").text
 
     assert '<input type="hidden" name="teams"' in text
-    # The current selection is marked on the option, which is what the
-    # component hydrates its initial state from.
     assert 'data-value="2" data-label="Widgets Inc" data-selected="true"' in text
     assert 'data-value="1" data-label="Acme" data-selected="true"' not in text
 
@@ -346,10 +314,7 @@ def test_multi_select_is_keyboard_operable():
 
 
 def test_relation_combobox_is_announced_to_assistive_tech():
-    # _make_autocomplete_client, not make_client: the plain fixture
-    # renders a ui/select for the relation and a multi-select for the
-    # m2m, both of which carry these same attributes -- the assertions
-    # below would pass without the combobox being on the page at all.
+    # Not make_client: its ui/select and multi-select carry these same attributes.
     client, _, org_admin = _make_autocomplete_client()
     org_admin.create({"name": "Acme"})
     page = client.get("/admin/users/create").text
@@ -362,8 +327,6 @@ def test_relation_combobox_is_announced_to_assistive_tech():
         'aria-autocomplete="list"',
         ':aria-activedescendant="activeId || null"',
         'role="listbox"',
-        # A swap replaces the results, so the remembered highlight has to
-        # be dropped or activeId names a detached node.
         '@htmx:after-swap="clearActive()"',
     ):
         assert want in page, f"relation combobox is missing {want!r}"
@@ -393,16 +356,13 @@ def test_a_relation_filter_lists_the_targets_records():
 
     page = TestClient(app).get("/admin/users").text
     assert "Acme" in page, "the relation filter does not offer the target's records"
-    # This repo percent-encodes filter keys; Go does not. Both are fine in
-    # a browser, and the mirrored tests assert different strings.
+    # This repo percent-encodes filter keys; Go does not.
     assert "filter%5Borganization%5D=1" in page, (
         "a relation choice does not carry the target's primary key"
     )
 
 
 def test_a_relation_filter_disappears_when_the_target_is_not_viewable():
-    # Not rendered empty: an empty group is a control that looks broken.
-    # A reader who may not see organizations is not told they exist.
     org_admin = OrganizationAdmin()
     user_admin = RelationFilterUserAdmin()
 
@@ -437,10 +397,7 @@ def test_a_large_relation_filter_uses_the_combobox():
     assert 'name="filter[organization]"' in page, (
         "the panel did not render a combobox input for an autocomplete relation"
     )
-    # It queries the target's own lookup route, which is already
-    # authorized against that target's view permission.
     assert "/admin/organizations/lookup" in page
-    # The whole queryset must NOT have been dumped into the panel.
     assert "filter%5Borganization%5D=1" not in page, (
         "the combobox branch still rendered a link list"
     )
@@ -448,7 +405,7 @@ def test_a_large_relation_filter_uses_the_combobox():
 
 def test_a_small_relation_filter_stays_a_link_list():
     org_admin = OrganizationAdmin()
-    user_admin = RelationFilterUserAdmin()  # no autocomplete_fields
+    user_admin = RelationFilterUserAdmin()
     admin = Admin(model_admins=[user_admin, org_admin])
     app = FastAPI()
     app.include_router(create_router(admin, base_path="/admin"), prefix="/admin")

@@ -1,5 +1,3 @@
-"""sortable_by and list_display_links on the rendered list (docs/lists.md)."""
-
 from datetime import date
 from urllib.parse import quote
 
@@ -41,9 +39,7 @@ def test_every_sort_menu_survives_when_sortable_by_is_unset():
 
 def test_the_first_cell_links_to_the_record_by_default():
     page = client_for(InMemoryUserAdmin).get("/admin/users").text
-    # The cell links to the record, carrying the list it came from.
     assert '<a href="/admin/users/1?_list=' in page
-    # The cell link plus the row menu's View, and nothing else.
     assert page.count('href="/admin/users/1?_list=') == 2
 
 
@@ -58,7 +54,7 @@ def test_list_display_links_moves_the_link_and_empty_removes_it():
         list_display_links = []
 
     page = client_for(Unlinked).get("/admin/users").text
-    assert page.count('href="/admin/users/1?_list=') == 1  # only the row menu's View
+    assert page.count('href="/admin/users/1?_list=') == 1
 
 
 def test_a_cell_that_is_already_a_link_is_not_wrapped_again():
@@ -82,7 +78,6 @@ def test_a_cell_that_is_already_a_link_is_not_wrapped_again():
     assert 'href="/admin/organizations/1"' in page
 
 
-# The list URL the tests navigate away from and expect to come back to.
 FILTERED_LIST = "/admin/users?search=a&sort=-email"
 FILTERED_TOKEN = quote(FILTERED_LIST, safe="")
 
@@ -187,7 +182,6 @@ def test_save_as_new_creates_a_copy_and_leaves_the_original():
     assert len(users.get_queryset()) == 2
     assert users.get_object(1).email == "a@example.com"
     assert users.get_object(2).email == "copy@example.com"
-    # The redirect lands on the new record, which is where a create lands.
     assert response.headers["location"] == "/admin/users/2"
 
 
@@ -232,7 +226,6 @@ def test_prepopulated_fields_ride_on_the_create_form_only():
     client = client_for(Prepopulating)
     create = client.get("/admin/users/create").text
     assert "data-prepopulated=" in create and "email" in create
-    # An existing record's slug is a real identifier; it is never rewritten.
     assert "data-prepopulated=" not in client.get("/admin/users/1/edit").text
 
 
@@ -249,8 +242,6 @@ def test_prepopulated_unicode_fields_are_marked():
 
 
 class DatedUserAdmin(InMemoryUserAdmin):
-    """Declares a DateFilter over its own date field, as an application would."""
-
     list_display = ["id", "email", "joined"]
     fields = [*InMemoryUserAdmin.fields, DateField("joined")]
     filters = [DateFilter("joined")]
@@ -267,12 +258,9 @@ def dated_client(*joins):
 
 def test_the_date_filter_renders_in_the_filter_panel():
     page = dated_client(("a@example.com", date.today())).get("/admin/users").text  # noqa: DTZ011
-    # One entry in the panel, with the presets as its choices -- exactly
-    # how a boolean or choice filter renders.
     for want in ("Joined", "Any date", "Today", "Past 7 days", "This month", "This year"):
         assert want in page, want
     assert "filter%5Bjoined%5D=today" in page
-    # And nothing above the table.
     assert "All dates" not in page
 
 

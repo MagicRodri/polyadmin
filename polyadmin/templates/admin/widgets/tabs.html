@@ -1,18 +1,3 @@
-{# Container widget: several widgets in one card, one visible at a
-   time.
-
-   Each panel is rendered through the same `{% include widget.template %}`
-   the dashboard uses for a top-level widget. The `{% with %}` scope is
-   what makes that safe to nest: it rebinds `widget_data` for the
-   included template only, so the outer widget's own data is still
-   intact for the next panel (and for a Tabs inside a Tabs).
-
-   Only panels after the first carry x-cloak, so with Alpine still
-   loading the first stays visible and the rest hidden: the card
-   degrades to its default tab rather than to everything at once.
-
-   `active` is compared against a loop index, never a label, so nothing
-   dynamic reaches an Alpine expression. #}
 <div x-data="{ active: 0 }">
   {% if widget_data.panels %}
   <div class="{{ ui('tabs', 'underline-list') }}" role="tablist">

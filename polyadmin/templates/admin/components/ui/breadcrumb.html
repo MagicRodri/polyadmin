@@ -1,8 +1,3 @@
-{# Breadcrumb, ported from shadcn/ui: a home crumb linking to the
-   dashboard, then the page's own trail, with the current page a plain
-   item carrying aria-current. It doubles as the page header, since
-   base.html has no separate <h1> -- the active crumb is weighted like a
-   title so it reads as one. #}
 {% from "admin/components/icons.html" import icon %}
 {% macro render_breadcrumbs(breadcrumbs, base_path) %}
 <nav aria-label="{{ _('Breadcrumb') }}">

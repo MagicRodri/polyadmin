@@ -1,12 +1,3 @@
-"""RoleAdmin: the many-to-many target for UserAdmin's `roles` field.
-
-It exists mainly so that field has a registered target to resolve
-against -- a Relation names a slug, and the adapter looks that slug up
-to turn each related object into a (pk, label) pair. It is a full
-resource in its own right all the same: roles are editable like
-anything else.
-"""
-
 from __future__ import annotations
 
 from models import Role, RoleRepository, UserRepository
@@ -31,7 +22,6 @@ class RoleAdmin(ModelAdmin):
         self.users = users
 
     def delete_preview(self, objects):
-        """A role still held by anyone is protected (docs/deletes.md)."""
         holders = self._holders(objects)
         return DeletePreview(protected=[DeleteGroup(resource="users", objects=holders, total=len(holders))])
 

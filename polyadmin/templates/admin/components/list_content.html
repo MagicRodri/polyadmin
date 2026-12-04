@@ -1,14 +1,3 @@
-{# The interactive region of a list page: toolbar + table + footer.
-   Rendered both inside the full page and directly as an HTMX fragment
-   -- same markup either way, so search, filter, sort and pagination
-   never disagree between a load and a partial swap.
-
-   Everything that *narrows* the table is on the left, everything that
-   *acts on* it is on the right, so the two never interleave. Filtering
-   lives in a right-hand drawer, so a ModelAdmin with six filters costs
-   the toolbar one trigger rather than six. Below lg the toolbar becomes
-   one stacked full-width column, which is what ui('toolbar', 'item') is
-   for on each control. #}
 {% from "admin/components/icons.html" import icon %}
 {% from "admin/components/ui/dropdown-menu.html" import dropdown_menu %}
 <div id="resource-list" class="space-y-4">
@@ -22,8 +11,6 @@
 
     <div class="{{ ui('toolbar', 'actions') }}">
       {% if permissions.can_export %}
-      {# One DropdownMenu instead of a button per format: the row of
-         export buttons grew with every format added. #}
       {{ dropdown_menu(
            _("Export"),
            icon_name="download",
@@ -36,10 +23,7 @@
          ) }}
       {% endif %}
       {% if permissions.can_create %}
-      {# Icon-only, and so not a toolbar "item": the label is what stretches
-         a stacked control to full width, and a lone plus in a full-width
-         bar reads as floating. aria-label carries the name the visible
-         text used to. #}
+      {# Icon-only: a lone plus in a full-width bar reads as floating. #}
       <a href="{{ base_path }}/{{ model_admin.get_slug() }}/create{{ list_query }}"
          title="{{ _("New") }}" aria-label="{{ _("New") }}"
          class="{{ ui('button', 'size-icon') }} self-end lg:self-auto">

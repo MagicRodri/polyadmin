@@ -1,8 +1,3 @@
-"""Delete previews (docs/deletes.md): an optional ModelAdmin capability that
-says what else a delete takes out and what forbids it, and the resolution
-that makes a host's answer safe to show one principal.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -13,19 +8,11 @@ from typing import Any, Protocol
 from polyadmin.core._async import maybe_await
 from polyadmin.core.authorization import resource_permission
 
-# How many records of a group are listed; the rest are counted.
 DELETE_PREVIEW_SAMPLE = 10
 
 
 @dataclass(frozen=True)
 class DeleteGroup:
-    """One related type's share of a preview. `resource` is a registered slug,
-    or "" for a type the admin does not manage (then `label` is required).
-    `label` is a host string translated at render; "" falls back to the
-    resource's verbose name. `objects` is a sample; `total` the full count,
-    raised to len(objects) when smaller.
-    """
-
     resource: str = ""
     label: str = ""
     objects: Sequence[Any] = ()
@@ -34,32 +21,19 @@ class DeleteGroup:
 
 @dataclass(frozen=True)
 class DeletePreview:
-    cascades: Sequence[DeleteGroup] = ()  # deleted along with the objects
-    protected: Sequence[DeleteGroup] = ()  # prevent the delete while they exist
+    cascades: Sequence[DeleteGroup] = ()
+    protected: Sequence[DeleteGroup] = ()
 
 
 class DeletePreviewer(Protocol):
-    """An optional ModelAdmin capability: implement `delete_preview` to show
-    what else a delete takes out, and to block deletes your storage would
-    refuse. Same optional-capability shape as ListQuerier: implement more,
-    get more, and nothing breaks if you do not.
-
-    `objects` is always a list -- one record from the delete page, the whole
-    selection from delete_selected -- so an implementation over SQL can
-    answer a bulk delete with one count and one sample query per relation.
-
-    May be a coroutine function; resolve_delete_preview awaits it when it is
-    one, the same optional-async shape as get_object/create/update/delete.
-    """
-
     def delete_preview(self, objects: list[Any]) -> DeletePreview | Awaitable[DeletePreview]: ...
 
 
 @dataclass
 class ResolvedDeleteGroup:
-    label: str  # untranslated
+    label: str
     total: int
-    model_admin: Any = None  # None for a type the admin does not manage
+    model_admin: Any = None
     visible: list[Any] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
     hidden: int = 0
@@ -70,7 +44,7 @@ class ResolvedDeleteGroup:
 class ResolvedDeletePreview:
     cascades: list[ResolvedDeleteGroup] = field(default_factory=list)
     protected: list[ResolvedDeleteGroup] = field(default_factory=list)
-    denied_types: list[str] = field(default_factory=list)  # untranslated labels
+    denied_types: list[str] = field(default_factory=list)
     blocked: bool = False
 
 
@@ -79,10 +53,6 @@ def previews_deletes(model_admin: Any) -> bool:
 
 
 async def resolve_delete_preview(admin: Any, model_admin: Any, principal: Any, objects: Sequence[Any]) -> ResolvedDeletePreview:
-    """Ask model_admin what deleting objects takes with it and filter the answer
-    for principal. Without the capability: an empty, non-blocking result, and
-    nothing is called.
-    """
     if not previews_deletes(model_admin):
         return ResolvedDeletePreview()
     preview = await maybe_await(model_admin.delete_preview(list(objects)))
@@ -122,8 +92,7 @@ def _resolve_group(admin: Any, principal: Any, group: DeleteGroup) -> ResolvedDe
         raise ValueError(f"delete_preview names unregistered resource {group.resource!r}.") from None
     resolved.model_admin = target
     resolved.label = resolved.label or target.get_verbose_name()
-    # The detail page's two checks: the coarse one against the resource, then
-    # the per-object one. A record failing either is counted, never named.
+    # Counted, never named: the user learns something exists, not what.
     permission = resource_permission(target.get_slug(), "view")
     viewable = _allows(admin, principal, target.can_view, permission, target)
     for obj in sample:
@@ -135,16 +104,11 @@ def _resolve_group(admin: Any, principal: Any, group: DeleteGroup) -> ResolvedDe
 
 
 def _allows(admin: Any, principal: Any, capability: bool, permission: str, resource: Any) -> bool:
-    """compute_permissions' rule for one check: the static toggle, then the
-    Authorizer if there is one."""
     if not capability:
         return False
     return admin.authorizer is None or admin.authorizer.can(principal, permission, resource)
 
 
 def selection_fingerprint(model_admin: Any, objects: Sequence[Any]) -> str:
-    """The hex SHA-256 of the records' primary keys, sorted and newline-joined.
-    The delete_selected confirmation carries it so "all N matching" deletes
-    exactly the set that was reviewed."""
     pks = sorted(str(model_admin.get_pk(obj)) for obj in objects)
     return hashlib.sha256("\n".join(pks).encode()).hexdigest()

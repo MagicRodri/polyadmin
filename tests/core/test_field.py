@@ -63,8 +63,6 @@ def test_foreign_key_reads_the_attribute_by_default():
 
 
 def test_foreign_key_uses_get_related_when_the_relation_has_one():
-    # An id-based row holds organization_id, not an organization object: the
-    # relation says how to build the related object from what the row has.
     field = ForeignKeyField(
         "organization",
         relation=Relation("organization", target="orgs", get_related=lambda row: Obj(id=row.organization_id)),

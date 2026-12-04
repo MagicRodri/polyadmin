@@ -103,6 +103,4 @@ def test_tabs_hands_panel_widgets_to_the_template():
     widget = Tabs("Statistics", panels=[("Products", products)])
     panels = widget.get_data()["panels"]
     assert panels[0]["label"] == "Products"
-    # The widget itself is passed through, so tabs.html can render it
-    # via its own `template` and `get_data()`.
     assert panels[0]["widget"] is products

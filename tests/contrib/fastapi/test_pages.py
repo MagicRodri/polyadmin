@@ -44,7 +44,6 @@ def test_get_renders_page_template_inside_shared_layout(tmp_path):
     response = client.get("/admin/tools/broadcast")
     assert response.status_code == 200
     assert "Broadcast Message" in response.text
-    # shared layout: sidebar/breadcrumb chrome from base.html is present
     assert "Dashboard" in response.text
 
 
@@ -53,7 +52,7 @@ def test_post_reposts_and_redirects_with_flash(tmp_path):
     response = client.post(
         "/admin/tools/broadcast", data={"message": "hello"}, headers=csrf(client)
     )
-    assert response.status_code == 200  # TestClient follows the 303 redirect by default
+    assert response.status_code == 200
     assert "Broadcast sent: hello" in response.text
 
 

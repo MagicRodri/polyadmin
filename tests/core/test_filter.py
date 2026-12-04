@@ -85,8 +85,6 @@ def test_choice_filter():
     ],
 )
 def test_zero_is_a_value_not_an_absence(value, empty):
-    """The whole semantic decision in one test: somebody chose 0 and
-    False, so neither is empty."""
     assert is_empty_value(value) is empty
 
 
@@ -99,7 +97,6 @@ def test_empty_filter_keeps_only_blanks():
     filt = EmptyFilter("email")
     assert filt.apply(objects, EMPTY_FILTER_EMPTY, admin) == [blank]
     assert filt.apply(objects, EMPTY_FILTER_NOT_EMPTY, admin) == [filled]
-    # An unrecognised value narrows nothing, as every other filter does.
     assert filt.apply(objects, "nonsense", admin) == objects
     assert filt.apply(objects, "", admin) == objects
 
@@ -113,8 +110,6 @@ def test_empty_filter_offers_its_three_choices():
 
 
 def test_a_filter_without_a_control_kind_is_a_choice_list():
-    """The capability is optional, so every filter that existed before
-    this change keeps rendering as it did."""
     for filt in (BooleanFilter("flag"), ChoiceFilter("notes", choices=["a"]), EmptyFilter("notes")):
         assert filt.control_kind == "", f"{type(filt).__name__} declares a control kind"
 
@@ -125,14 +120,10 @@ def test_a_custom_range_is_inclusive_of_both_ends():
     assert window is not None, "a well-formed range was rejected"
     start, end = window
     assert start == date(2026, 1, 1)
-    # Half-open internally, so the inclusive end is the following day.
     assert end == date(2026, 3, 2)
 
 
 def test_an_empty_range_end_means_through_today():
-    """Resolved by the parser, not the UI: the JS-off form posts the
-    blank, and a value the parser then rejected would break exactly the
-    path the panel's links exist to protect."""
     now = datetime(2026, 3, 15, 9, 30)  # noqa: DTZ001
     assert date_filter_range("2026-01-01:", now) == (date(2026, 1, 1), date(2026, 3, 16))
 
@@ -140,12 +131,12 @@ def test_an_empty_range_end_means_through_today():
 @pytest.mark.parametrize(
     "raw",
     [
-        ":2026-03-01",            # no start: unbounded-below has no natural resolution
-        "2026-03-01:2026-01-01",  # end before start
-        "nonsense:2026-03-01",    # unparseable start
-        "2026-01-01:nonsense",    # unparseable end
-        "2026-01-01",             # no separator: not a range, not a preset
-        "01/01/2026:01/03/2026",  # wrong format
+        ":2026-03-01",
+        "2026-03-01:2026-01-01",
+        "nonsense:2026-03-01",
+        "2026-01-01:nonsense",
+        "2026-01-01",
+        "01/01/2026:01/03/2026",
     ],
 )
 def test_a_malformed_range_narrows_nothing(raw):
@@ -162,16 +153,11 @@ def test_date_filter_declares_the_range_control():
 
 
 def test_the_range_and_the_presets_share_one_parser():
-    """The property step 3 was built around: one parser means the
-    in-memory path and a list_page host cannot disagree."""
     now = datetime(2026, 3, 15, 9, 30)  # noqa: DTZ001
     assert date_filter_range(DATE_FILTER_TODAY, now) == date_filter_range("2026-03-15:2026-03-15", now)
 
 
 def test_the_range_form_folds_into_one_filter_value():
-    """The panel's two date inputs cannot produce one parameter on their
-    own, so the route folds them. Folding server-side rather than in JS
-    is what keeps the range working with scripting off."""
     admin = InMemoryUserAdmin()
     admin.filters = [DateFilter("joined")]
     filters = {"other": "kept"}
@@ -181,9 +167,6 @@ def test_the_range_form_folds_into_one_filter_value():
 
 
 def test_the_range_form_ignores_an_undeclared_filter():
-    # _range_for arrives from the client, so it names a filter only if the
-    # ModelAdmin declared one -- otherwise a crafted form could inject any
-    # key into filters.
     admin = InMemoryUserAdmin()
     admin.filters = [DateFilter("joined")]
     filters = {}
@@ -233,7 +216,6 @@ def test_relation_filter_matches_the_related_primary_key():
     objects = [kept, dropped, unset]
 
     assert RelationFilter("org").apply(objects, "7", admin) == [kept]
-    # An unset relation never matches a chosen pk.
     assert RelationFilter("org").apply(objects, "0", admin) == []
 
 
@@ -247,9 +229,6 @@ def test_relation_filter_matches_any_member_of_a_many_relation():
 
 
 def test_relation_filter_honours_a_custom_pk_resolver():
-    """apply gets the parent ModelAdmin, not the registry, so it cannot
-    call the target's own get_pk. The default covers the common case and
-    related_pk is the escape hatch."""
     admin = RowAdmin()
     kept = Row(1, org=Target(7, "Acme"))
     dropped = Row(2, org=Target(8, "Other"))

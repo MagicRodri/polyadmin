@@ -1,17 +1,10 @@
-"""The shared template layout."""
-
 from pathlib import Path
 
 import polyadmin
 
 TEMPLATES = Path(polyadmin.__file__).parent / "templates"
 
-# The two implementations' template trees are kept path-for-path
-# identical, so a file that does a job in one repository has the same
-# name and location in the other (docs/templates.md). Pinned as an
-# explicit list rather than read from the Go tree -- the repos are
-# separate checkouts, and the point is to fail when someone moves or
-# adds a template on one side only.
+# The two template trees are kept path-for-path identical.
 SHARED_LAYOUT = {
     "admin/base.html",
     "admin/theme.html",
@@ -71,10 +64,7 @@ SHARED_LAYOUT = {
     "admin/widgets/timeline.html",
 }
 
-# Templates that exist only here, because Go builds the same HTML in Go
-# code -- see the fiber package's doc comment on why field and form
-# markup is assembled there rather than in html/template. Listed so the
-# exception stays a deliberate two-file set rather than growing quietly.
+# Go builds these in Go code instead.
 PYTHON_ONLY = {
     "admin/components/icons.html",
     "admin/components/field.html",

@@ -1,9 +1,3 @@
-"""Request handlers for ModelAdmin CRUD routes.
-
-Each `build_*` function returns endpoint coroutine(s) closing over the
-Admin, ModelAdmin, and Renderer they serve; `router.py` wires these onto
-routes. This keeps the handlers testable independent of routing.
-"""
 from __future__ import annotations
 
 import re
@@ -59,31 +53,20 @@ from polyadmin.contrib.fastapi.responses import (
 from polyadmin.i18n import gettext, ngettext
 from polyadmin.templating import Renderer
 
-# The submit buttons meaning something other than "save and show me the
-# record". An unclicked submit button's name never reaches the server, so
-# the handler reads presence rather than a value.
+# An unclicked submit button's name never reaches the server, so presence is what counts.
 SAVE_CONTINUE_FIELD = "_continue"
 SAVE_ADD_ANOTHER_FIELD = "_addanother"
-# Turns an edit into a create: the submitted values become a new record and
-# the original is left alone (save_as).
 SAVE_AS_NEW_FIELD = "_saveasnew"
 
 _FILTER_KEY = re.compile(r"^filter\[(\w+)\]$")
 
 
 def _parse_list_request(query_params: Any, model_admin: ModelAdmin) -> ListRequest:
-    """Read the list query from the URL. It takes the ModelAdmin only so
-    the panel's range form can be folded into one filter value -- see
-    fold_range_params, which needs to know which filters are declared.
-    """
     filters = {}
     for key, value in query_params.multi_items():
         match = _FILTER_KEY.match(key)
         if match:
             filters[match.group(1)] = value
-    # The panel's range form posts two date inputs plus the filter they
-    # belong to; fold them into the one value the grammar defines before
-    # anything reads filters.
     fold_range_params(
         model_admin,
         filters,
@@ -91,9 +74,7 @@ def _parse_list_request(query_params: Any, model_admin: ModelAdmin) -> ListReque
         query_params.get(RANGE_FROM_FIELD, ""),
         query_params.get(RANGE_TO_FIELD, ""),
     )
-    # page_size defaults to 0, not 25: an unset value has to reach
-    # apply_defaults so the ModelAdmin's own list_per_page is consulted
-    # first.
+    # Unset stays 0 so apply_defaults can fall back to the ModelAdmin's list_per_page.
     try:
         page = int(query_params.get("page", 1))
         page_size = int(query_params.get("page_size", 0))
@@ -108,20 +89,14 @@ def _parse_list_request(query_params: Any, model_admin: ModelAdmin) -> ListReque
     )
 
 
-# The autocomplete caps its suggestions: it is a search box, not a
-# browser, and past a screenful the answer is "type more".
+# A search box, not a browser: past a screenful the answer is "type more".
 LOOKUP_LIMIT = 20
 
-# The hidden flag the bulk-actions form sets when the user chose "select
-# all N matching" rather than ticking rows.
 SELECT_ALL_FIELD = "_select_all"
 
 
 def _parse_list_request_from_form(form: Any) -> ListRequest:
-    """Rebuild the list query from the posted form, not the URL: a bulk action
-    posts to its own route, so reading the query string would silently act on
-    the unfiltered set.
-    """
+    # From the form, not the URL: a bulk action posts to its own route.
     filters = {
         match.group(1): value
         for key, value in form.items()
@@ -135,26 +110,13 @@ def _parse_list_request_from_form(form: Any) -> ListRequest:
 
 
 def _validate_writable(model_admin: ModelAdmin, data: dict[str, Any], obj: Any = None) -> dict[str, list[str]]:
-    """Run the ModelAdmin's validation, then drop complaints about read-only
-    fields.
-
-    Such a field is never posted, so a required one would otherwise fail every
-    save: the value is not missing, it is simply not the form's to send.
-    Wrapping rather than changing validate() leaves an application's own
-    override unaffected.
-    """
+    # A read-only field is never posted, so a required one would otherwise fail every save.
     errors = model_admin.validate(data)
     return {name: errs for name, errs in errors.items() if not model_admin.is_readonly(name, obj)}
 
 
 def _parse_form_data(model_admin: ModelAdmin, form: Any, obj: Any = None) -> dict[str, Any]:
-    """Read the posted form into a data map.
-
-    `obj` is the record being edited, None when creating, and is passed only to
-    resolve read-only fields: such a field is skipped entirely, so a crafted
-    POST naming it cannot write it. Omitting the input is presentation; this is
-    the enforcement.
-    """
+    # Skipping read-only fields here is the enforcement; omitting the input is only presentation.
     data: dict[str, Any] = {}
     for name in model_admin.get_form_fields():
         if model_admin.is_readonly(name, obj):
@@ -170,10 +132,6 @@ def _parse_form_data(model_admin: ModelAdmin, form: Any, obj: Any = None) -> dic
 
 
 def _list_token(request: Request, form: Any, base_path: str) -> str:
-    """The list a page was reached from -- the _list query parameter on a GET,
-    the hidden field on a POST -- validated the way a Referer is. An invalid
-    one reads as "no list", so a forged token redirects to the bare list
-    rather than off-site."""
     raw = request.query_params.get(LIST_TOKEN_FIELD) or (form.get(LIST_TOKEN_FIELD) if form else None)
     return safe_list_token(raw, request.url.netloc, base_path)
 
@@ -220,21 +178,16 @@ def build_list_handler(admin: Admin, model_admin: ModelAdmin, renderer: Renderer
         principal, error = await authorize(admin, request, base_path, resource_permission(slug, "list"), model_admin)
         if error:
             return error
-        # None: a list page is about the model, not one record.
         permissions = compute_permissions(admin, principal, model_admin, None)
         relation_permissions = compute_relation_permissions(
             admin, principal, model_admin, list(model_admin.list_display)
         )
 
-        # Resolved once and handed to both the query and the pager:
-        # otherwise page_of would size the control from the raw request
-        # and disagree with the rows fetched.
+        # Resolved once so the pager agrees with the rows actually fetched.
         list_request = apply_defaults(model_admin, _parse_list_request(request.query_params, model_admin))
         objects, total = await alist_objects(model_admin, list_request)
         page = page_of(objects, total, list_request)
-        # A relation filter cannot source its own choices -- core reaches
-        # neither the registry nor the principal -- so they are resolved
-        # here and passed in.
+        # A relation filter cannot source its own choices, so the adapter resolves them.
         filter_choices = await relation_filter_choices_for(
             admin, principal, model_admin, list_request.filters, base_path
         )
@@ -285,8 +238,6 @@ def build_detail_handler(admin: Admin, model_admin: ModelAdmin, renderer: Render
         obj = await maybe_await(model_admin.get_object(pk))
         if obj is None:
             return not_found(request, admin, base_path)
-        # The record's own page: per-object rules decide whether it
-        # offers Edit/Delete at all.
         if not authorize_object(admin, principal, resource_permission(slug, "view"), obj):
             return forbidden(request, admin, base_path)
         permissions = compute_permissions(admin, principal, model_admin, obj)
@@ -352,13 +303,9 @@ def build_create_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rende
                 admin, model_admin, renderer, base_path, request, principal, form, data, exc.errors
             )
         record_audit(admin, principal, model_admin, AUDIT_CREATE, obj)
-        # "Save and add another" goes back to an empty form, checked
-        # before building the record's URL since it never uses one.
         # Translators: %(name)s is the model's name. French and Russian
         # nouns carry gender, so phrase around agreement.
         created_message = gettext("%(name)s created.") % {"name": gettext(model_admin.get_verbose_name())}
-        # preserve_filters: every page reached from the list keeps carrying
-        # it, so the trail back leads into the filtered list.
         back = _list_token(request, form, base_path)
         if form.get(SAVE_ADD_ANOTHER_FIELD):
             response = redirect(request, with_list_token(f"{base_path}/{model_admin.get_slug()}/create", back))
@@ -416,9 +363,7 @@ def build_edit_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rendere
         errors = _validate_writable(model_admin, data, obj)
         if errors:
             return await _render_invalid_form(admin, model_admin, renderer, base_path, request, principal, form, data, errors, obj=obj)
-        # "Save as new": the submitted values become a new record, and the one
-        # being edited is left untouched. Gated on the option, so a forged
-        # field on an admin without it is an ordinary save.
+        # Gated on the option, so a forged field on an admin without it is an ordinary save.
         if model_admin.save_as and form.get(SAVE_AS_NEW_FIELD):
             if not compute_permissions(admin, principal, model_admin, None)["can_create"]:
                 return forbidden(request, admin, base_path)
@@ -442,8 +387,6 @@ def build_edit_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rendere
         # Translators: %(name)s is the model's name. French and Russian
         # nouns carry gender, so phrase around agreement.
         updated_message = gettext("%(name)s updated.") % {"name": gettext(model_admin.get_verbose_name())}
-        # preserve_filters: every page reached from the list keeps carrying
-        # it, so the trail back leads into the filtered list.
         back = _list_token(request, form, base_path)
         if form.get(SAVE_ADD_ANOTHER_FIELD):
             response = redirect(request, with_list_token(f"{base_path}/{model_admin.get_slug()}/create", back))
@@ -460,8 +403,6 @@ def build_edit_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rendere
 
 
 def _delete_refused(request: Request, base_path: str, slug: str, pk: Any, exc: RecordFormError) -> Response:
-    """The data source refused the delete (a record still referencing this
-    one, say): back to the delete page with the reason."""
     response = redirect(request, f"{base_path}/{slug}/{pk}/delete")
     set_flash(response, "error", exc.text())
     return response
@@ -502,15 +443,12 @@ def build_delete_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rende
             if not authorize_object(admin, principal, resource_permission(slug, "delete"), obj):
                 return forbidden(request, admin, base_path)
             if (await resolve_delete_preview(admin, model_admin, principal, [obj])).blocked:
-                # Back to the delete page, which says why; redirect() sends
-                # HX-Redirect for the htmx route and a 303 otherwise.
                 return redirect(request, f"{base_path}/{slug}/{model_admin.get_pk(obj)}/delete")
             try:
                 await maybe_await(model_admin.delete(obj))
             except RecordFormError as exc:
                 return _delete_refused(request, base_path, slug, model_admin.get_pk(obj), exc)
             record_audit(admin, principal, model_admin, AUDIT_DELETE, obj)
-        # Back to the list it came from -- preserve_filters.
         back = _list_token(request, await request.form(), base_path)
         response = redirect(request, back or f"{base_path}/{model_admin.get_slug()}")
         # Translators: %(name)s is the model's name. French and Russian
@@ -520,10 +458,6 @@ def build_delete_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rende
         return response
 
     async def delete_htmx(request: Request, pk: str) -> HTMLResponse:
-        """Row-level delete for the list view's Delete button: removes just that
-        row (an empty response, with `hx-swap="outerHTML"` on the `<tr>`)
-        instead of redirecting anywhere.
-        """
         principal, error = await authorize(admin, request, base_path, resource_permission(slug, "delete"), model_admin)
         if error:
             return error
@@ -532,8 +466,6 @@ def build_delete_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rende
             if not authorize_object(admin, principal, resource_permission(slug, "delete"), obj):
                 return forbidden(request, admin, base_path)
             if (await resolve_delete_preview(admin, model_admin, principal, [obj])).blocked:
-                # Back to the delete page, which says why; redirect() sends
-                # HX-Redirect for the htmx route and a 303 otherwise.
                 return redirect(request, f"{base_path}/{slug}/{model_admin.get_pk(obj)}/delete")
             try:
                 await maybe_await(model_admin.delete(obj))
@@ -546,11 +478,6 @@ def build_delete_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rende
 
 
 def build_action_handler(admin: Admin, model_admin: ModelAdmin, renderer: Renderer, base_path: str):
-    """POST /{slug}/actions/{action_name}, running an Action over the objects
-    named by the `pks` form field. One route for both entry points: the list's
-    bulk-select form posts every checked row, a detail page's action button
-    posts a single-item `pks`.
-    """
     slug = model_admin.get_slug()
 
     async def action_view(request: Request, action_name: str):
@@ -573,23 +500,16 @@ def build_action_handler(admin: Admin, model_admin: ModelAdmin, renderer: Render
 
         form = await request.form()
         pks = form.getlist("pks")
-        # Back to wherever the form was submitted from, preserving
-        # search/filter/sort/page, or the bare list URL if there is no
-        # Referer. The Referer is attacker-controlled, so it is validated
-        # first -- see safe_redirect_path.
         redirect_to = safe_redirect_path(
             request.headers.get("referer"),
             request.url.netloc,
             base_path,
             f"{base_path}/{slug}",
         )
-        # A confirmed delete_selected posts from its own confirmation page, so
-        # it carries the original target in _return (validated the same way).
+        # A confirmed delete_selected carries its target in _return instead.
         if form.get(RETURN_FIELD):
             redirect_to = safe_redirect_path(form.get(RETURN_FIELD), request.url.netloc, base_path, f"{base_path}/{slug}")
-        # "Select all N matching" posts the filters instead of the pks: a
-        # checkbox only reaches the rows on screen. The set is resolved
-        # server-side from the same query the list was showing.
+        # A checkbox only reaches the rows on screen, so "select all" posts the filters.
         select_all = bool(form.get(SELECT_ALL_FIELD))
         if not select_all and not pks:
             response = redirect(request, redirect_to)
@@ -650,12 +570,8 @@ def build_action_handler(admin: Admin, model_admin: ModelAdmin, renderer: Render
             response = redirect(request, redirect_to)
             set_flash(response, exc.level, gettext(exc.message))
             return response
-        # A bulk edit is an ordinary update of each record as far as the log
-        # is concerned.
         audit_name = AUDIT_UPDATE if action.name == BULK_EDIT_NAME else action.name
-        # One entry per record, not per action: the log's question is
-        # "what happened to this record", and a bulk run over 500 rows is
-        # 500 answers to it.
+        # One entry per record: the log answers "what happened to this record".
         for obj in objects:
             record_audit(admin, principal, model_admin, audit_name, obj)
         if isinstance(result, Download):
@@ -674,8 +590,7 @@ def build_action_handler(admin: Admin, model_admin: ModelAdmin, renderer: Render
             return HTMLResponse(html, headers={"Cache-Control": "no-store"})
         message = result
         if message:
-            # A host's static message translates from its catalog; one it
-            # already translated with gettext misses and passes through.
+            # A host message already translated with gettext misses the catalog and passes through.
             message = gettext(message)
         else:
             message = ngettext(
@@ -689,10 +604,6 @@ def build_action_handler(admin: Admin, model_admin: ModelAdmin, renderer: Render
 
 
 def build_lookup_handler(admin: Admin, model_admin: ModelAdmin, renderer: Renderer, base_path: str):
-    """GET /{slug}/lookup?q=..., an HTML fragment of matching options consumed by
-    another resource's relation selector. Gated on this resource's own `.view`
-    permission, since that is what is being browsed.
-    """
     slug = model_admin.get_slug()
 
     async def lookup_view(request: Request) -> HTMLResponse:
@@ -705,9 +616,7 @@ def build_lookup_handler(admin: Admin, model_admin: ModelAdmin, renderer: Render
         )
         display_field = model_admin.get_field(display_name) if display_name else None
 
-        # The cap rides in as the page window rather than a slice
-        # afterwards, so a list_page applies it in its own query instead
-        # of returning the whole table to trim.
+        # As the page window so a list_page caps it in its own query.
         list_request = ListRequest(search=query or None, page=1, page_size=LOOKUP_LIMIT)
         objects, _ = await alist_objects(model_admin, list_request)
         options = [
@@ -720,25 +629,17 @@ def build_lookup_handler(admin: Admin, model_admin: ModelAdmin, renderer: Render
 
 
 def build_export_handler(admin: Admin, model_admin: ModelAdmin, exporter: Exporter, base_path: str):
-    """GET /{slug}/export/{exporter.format}, exporting the same filtered and
-    ordered dataset the list view would show, with `list_display` as the column
-    set. Gated on `.export`, independently of `.view`.
-    """
     slug = model_admin.get_slug()
 
     async def export_view(request: Request):
         _, error = await authorize(admin, request, base_path, resource_permission(slug, "export"), model_admin)
         if error:
             return error
-        # unlimited: an export of a filtered set is the whole set, not
-        # whichever page the user happened to be looking at.
         list_request = _parse_list_request(request.query_params, model_admin)
         list_request.unlimited = True
         objects, _ = await alist_objects(model_admin, list_request)
         columns = list(model_admin.list_display)
-        # Computed here, not inside the generator: the route wrapper resets
-        # the locale context variable as soon as this handler returns, and
-        # StreamingResponse only iterates the generator afterwards.
+        # Computed here: the locale context resets when the handler returns, before StreamingResponse iterates.
         header = [gettext(model_admin.get_field(name).label) for name in columns]
         filename = f"{slug}.{exporter.file_extension()}"
         return StreamingResponse(
@@ -751,10 +652,6 @@ def build_export_handler(admin: Admin, model_admin: ModelAdmin, exporter: Export
 
 
 def build_inline_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Renderer, base_path: str):
-    """The inline create/update/delete routes. Every response carries the rebuilt
-    inline section alone -- never a redirect, never the whole parent page --
-    matching the other fragment routes.
-    """
     parent_slug = model_admin.get_slug()
 
     def _get_inline(child_slug: str):
@@ -846,9 +743,7 @@ def build_inline_handlers(admin: Admin, model_admin: ModelAdmin, renderer: Rende
         if child_obj is not None:
             preview = await resolve_delete_preview(admin, child_admin, principal, [child_obj])
             if preview.blocked:
-                # 200 with the rebuilt section and the reason on top: htmx
-                # would drop a 4xx body, and a redirect would lose the
-                # parent form's unsaved edits.
+                # 200, not 4xx: htmx drops a 4xx body, and a redirect would lose the parent form's edits.
                 html = await render_section(principal, parent_obj, inline, refusal=delete_preview_view(preview, base_path))
                 return HTMLResponse(html)
             await maybe_await(child_admin.delete(child_obj))

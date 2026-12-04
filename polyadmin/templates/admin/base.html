@@ -9,29 +9,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {# The CSRF token, for JS. The cookie is HttpOnly precisely so that
-     scripts read it here instead -- see theme.html's htmx:configRequest
-     listener. #}
+  {# The cookie is HttpOnly, so scripts read the token here. #}
   <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}{{ _(site_title) }}{% endblock %} &middot; {{ _(site_title) }}</title>
   {% if favicon_url %}<link rel="icon" href="{{ favicon_url }}">{% endif %}
-  {# Design tokens, Tailwind config, Alpine + plugins, HTMX, and the
-     theme store -- all of it, in the one load order that works. See
-     admin/theme.html. #}
   {% include "admin/theme.html" %}
   {{ calendar_script() }}
   {{ select_script() }}
   {{ multi_select_script() }}
   {% block extra_head %}{% endblock %}
 </head>
-{# These resolve through theme.html's variables, so the admin follows
-   the active theme without a template knowing which one it is. #}
-{# SidebarProvider, from shadcn's sidebar-07 block. Its state lives on
-   <body> so every descendant can read it: `collapsed` is the desktop
-   icon-rail mode, seeded from the sidebar_state cookie so the choice
-   survives a reload; `sidebarOpen` is the mobile sheet, a separate
-   axis, because a phone has an overlay rather than a rail. Cmd/Ctrl+B
-   is wired here too, so it works wherever focus is. #}
+{# State lives on <body> so every descendant can read it. #}
 <body class="min-h-full bg-background text-foreground antialiased"
       x-data="{
         sidebarOpen: false,
@@ -47,19 +35,13 @@
   {% include "admin/components/toasts.html" %}
   {% include "admin/components/action_confirm_modal.html" %}
   <div class="flex min-h-full">
-    {# Below md the sidebar *is* a sheet -- overlay plus off-canvas
-       panel -- and from md up it becomes the static collapsible
-       column. One element does both jobs, so there is no duplicate nav
-       markup to keep in sync. #}
+    {# One element is both the mobile sheet and the desktop column, so there is no duplicate nav to keep in sync. #}
     <div x-cloak x-show="sidebarOpen" x-transition.opacity.duration.300ms=""
          @click="sidebarOpen = false" class="{{ ui('sheet', 'overlay') }} md:hidden"></div>
 
     {% include "admin/components/ui/sidebar.html" %}
 
-    {# SidebarInset. #}
     <div class="{{ ui('sidebar', 'inset') }}">
-      {# The block's header: trigger, a short vertical rule, then the
-         breadcrumbs. h-16 fixed, so it doesn't jump as content changes. #}
       <header class="{{ ui('sidebar', 'topbar') }}">
         <button type="button" @click="window.innerWidth < 768 ? sidebarOpen = true : toggle()"
                 class="-ml-1 {{ ui('button', 'ghost-muted', 'size-icon-sm') }}">
@@ -76,13 +58,7 @@
         {% if locale_switcher %}{{ locale_switcher_menu(locale_switcher, base_path, csrf_token) }}{% endif %}
         {{ theme_toggle() }}
       </header>
-      {# The page itself scrolls -- one scrollbar, the browser's own, for
-         however long the table is. So main must NOT become a scroll
-         container: overflow-x-clip clips a wide table without the side
-         effect overflow-x-hidden has, which is to turn the other axis
-         into auto and box the content in a scrollbar of its own. The
-         sidebar stays put by being sticky, not by the content scrolling
-         underneath it. #}
+      {# overflow-x-clip, not hidden: hidden would turn main into a scroll container. #}
       <main class="min-w-0 flex-1 overflow-x-clip p-4">
         {% block content %}{% endblock %}
       </main>

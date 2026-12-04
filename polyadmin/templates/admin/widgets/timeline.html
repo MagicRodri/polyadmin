@@ -1,8 +1,3 @@
-{# Dated-event feed drawn as a rail of dots.
-
-   The dots are absolutely positioned against the <ol>, which owns the
-   rail (border-l); -left-[4.5px] centers a 2-unit (8px) dot over that
-   1px border. #}
 {% if widget_data.entries %}
 <ol class="relative ml-1 space-y-4 border-l border-border">
   {% for entry in widget_data.entries %}

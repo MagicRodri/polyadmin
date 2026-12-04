@@ -1,57 +1,31 @@
-"""Localisation, checked in a real browser: what the unit suites cannot
-see is Intl formatting and the switcher round-trip."""
-
 import re
 
 from conftest import ADMIN_URL, SUPERUSER, _sign_in
 from playwright.sync_api import expect
 
-# Data values in the example app, and the switcher's untranslated names.
-# Everything here is either a seeded record value (session.py/models.py)
-# or computed straight from one -- avatar/brand initials
-# (sidebar.html's `display_name[:2] | upper` and `site_title[:2] | upper`)
-# and the dashboard's chart/timeline widgets (main.py builds these from
-# literal Python strings and the widget templates render
-# label/title/time/description raw, the same way widgets/table.html
-# renders row cells raw -- see donut.html and timeline.html). App chrome
-# goes through {{ _(...) }} instead, which the pseudo locale brackets,
-# and the sweep below strips bracketed text before checking, so none of
-# that needs listing here.
-#
-# Every alternative is anchored to a whole text run: a substring match
-# would let untranslated chrome through on the back of a data value
-# ("Is Active" contains "Active", "Supported" contains "Support").
-# A many-to-many value is its labels joined with ", ".
 ROLES = (
     "Administrator|Billing|Support|Auditor|Content Editor|Release Manager|Read Only|Security Officer"
 )
 ALLOWED = re.compile(
     r"^[\w.+-]+@example\.com$"
     r"|^(?:Acme Corp|Widgets Inc|Globex Corporation|Initech)$"
-    # The seed's filler organizations, data like the four named ones.
     r"|^Org \d\d Holdings$"
     r"|^(?:Free|Pro|Enterprise)$"
     rf"|^(?:{ROLES})(?:, (?:{ROLES}))*$"
     r"|^(?:Demo Admin|Demo Viewer|Amélie)$"
     r"|^(?:Active|Inactive|Account created|user #\d+)$"
-    # The dashboard's example rows and tiles (main.py / dashboard.go).
     r"|^(?:yes|no|All|active: \d+)$"
     r"|^The billing service is not configured in this demo\.$"
     r"|^(?:English|Français|Русский|Pseudo \(en-XA\))$"
     r"|^[A-Z]{1,2}$"
     r"|^\W*\d[\d\s.,:/-]*\W*$"
-    # Intl.DateTimeFormat("en-XA", ...): the pseudo locale has no CLDR
-    # data of its own, so the browser falls back to plain English
-    # month/day formatting ("Mar 1, 2019") -- a date value, not chrome.
+    # The pseudo locale has no CLDR data, so the browser falls back to English formatting.
     r"|^[A-Z][a-z]{2} \d{1,2}, \d{4}$"
 )
 PSEUDO_COOKIE = {"name": "admin_locale", "value": "en-XA", "url": ADMIN_URL}
 
 
 def visible_untranslated(page):
-    """Each visible text run with letters left once bracketed (pseudo-
-    translated) text is removed: the remainder, which is what ALLOWED
-    must match, and the full run, for the failure message."""
     return page.evaluate(
         r"""() => {
             const out = [];
@@ -84,7 +58,6 @@ def test_allowed_matches_whole_runs_only():
 
 def test_no_visible_english_in_the_pseudo_locale(admin_page):
     admin_page.context.add_cookies([PSEUDO_COOKIE])
-    # /organizations/999 is the admin's own 404 page.
     for path in ("", "/users", "/users/create", "/organizations/1", "/organizations/1/edit", "/organizations/999"):
         assert_all_translated(admin_page, path)
 
@@ -106,7 +79,6 @@ def test_french_browser_gets_french_pages_and_dates(browser):
     founded = page.locator('time[data-format="date"]').first
     expect(founded).not_to_have_text(re.compile(r"^\d{4}-\d{2}-\d{2}$"))
     expect(founded).to_have_text(re.compile(r"mars|janv|févr|avr|mai|juin|juil|août|sept|oct|nov|déc"))
-    # Chrome from the framework catalog, not just a translated date.
     expect(page.locator("aside a", has_text="Tableau de bord")).to_be_visible()
     expect(page.locator("#search")).to_have_attribute("placeholder", "Rechercher…")
     expect(page.get_by_role("button", name="Exporter")).to_be_visible()
@@ -150,8 +122,6 @@ def test_switcher_choice_survives_signing_out_and_in(admin_page):
 
 
 def _format(page, markup, lang):
-    """Run the page's formatter over `markup` under `lang` and return each
-    element's text; the page's own lang and content are left as they were."""
     return page.evaluate(
         """([markup, lang]) => {
             const root = document.documentElement, before = root.lang;
@@ -186,13 +156,9 @@ def test_formatter_keeps_years_below_100(anon_page):
 def test_formatter_survives_bad_values_and_keeps_decimal_precision(anon_page):
     anon_page.goto(f"{ADMIN_URL}/login")
     iso = '<time datetime="2019-03-01" data-format="date">2019-03-01</time>'
-    # An unknown lang: nothing formats, and nothing throws.
     assert _format(anon_page, iso, "not a locale!") == ["2019-03-01"]
-    # More fraction digits than NumberFormat takes: clamped to 20, and the
-    # values after it still format.
     many = '<span data-format="decimal" data-value="0.1234567890123456789012345">x</span>'
     assert _format(anon_page, many + iso, "en") == ["0.12345678901234567890", "Mar 1, 2019"]
-    # Past what a double holds, the decimal string keeps every digit.
     big = '<span data-format="decimal" data-value="12345678901234567.89">x</span>'
     assert _format(anon_page, big, "en") == ["12,345,678,901,234,567.89"]
 

@@ -1,5 +1,3 @@
-"""The list and detail pages offer the actions their placement allows."""
-
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 

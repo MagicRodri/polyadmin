@@ -1,6 +1,3 @@
-"""A ModelAdmin with async hooks and a list_page works as a relation target
-and as an inline child -- the paths that used to call hooks synchronously."""
-
 import re
 
 from fastapi import FastAPI
@@ -113,9 +110,6 @@ class AutocompleteFilteredMemberAdmin(FilteredMemberAdmin):
 
 
 class IdBasedMember:
-    """A row read over HTTP: it stores the organization's id and name, not an
-    Organization."""
-
     def __init__(self, id, email, organization_id, organization_name):
         self.id = id
         self.email = email
@@ -124,8 +118,6 @@ class IdBasedMember:
 
 
 class Ref:
-    """The stand-in a relation builds from what the row already carries."""
-
     def __init__(self, id, name):
         self.id = id
         self.name = name
@@ -193,9 +185,6 @@ class SponsoredMember(Member):
 
 
 class AutocompleteChildAdmin(AsyncMemberAdmin):
-    """A child with a relation of its own besides the one back to its parent,
-    rendered as a combobox rather than a select of every organization."""
-
     form_fields = ["email", "organization", "sponsor"]
     autocomplete_fields = ["sponsor"]
     fields = [
@@ -225,13 +214,10 @@ def test_a_tabular_inline_row_renders_an_autocomplete_relation_as_a_combobox():
 
     section = _inline_section(client.get("/admin/orgs/1/edit").text)
 
-    # The current sponsor is labelled, and searching goes to the target's lookup.
     assert 'value="Other Ltd"' in section
     assert 'hx-get="/admin/orgs/lookup"' in section
-    # It is not the plain select, which would be empty for an autocomplete relation.
     assert re.search(r'name="sponsor"\s+value="2"', section)
     assert "adminSelect" not in section
-    # Two rows and the add row: three comboboxes, so three distinct result panels.
     panels = re.findall(r'id="(combobox-results-[^"]+)"', section)
     assert len(panels) == 3 and len(set(panels)) == 3, panels
 
@@ -307,7 +293,6 @@ def test_an_async_target_supplies_relation_filter_choices():
 
     page = client.get("/admin/members").text
 
-    # No member row mentions the organization, so this is the filter's choice.
     assert "Acme" in page
 
 

@@ -1,13 +1,3 @@
-{# Error page: 401, 403, 404, and a rejected CSRF token.
-
-   Outside the admin shell, like login.html and for a related reason: a 401
-   has no principal to build a sidebar for, and a 403's sidebar would
-   advertise resources the visitor has just been told they cannot reach.
-   What replaces it is one link home, which is the thing a bare "Permission
-   denied." text response never gave anyone.
-
-   It still pulls in the theme, so an error in a dark-mode admin is not a
-   white flash. #}
 {% from "admin/components/icons.html" import icon %}
 <!doctype html>
 <html lang="{{ locale }}" class="h-full">

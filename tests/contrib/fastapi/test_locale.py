@@ -53,9 +53,6 @@ def test_locale_cookie_beats_accept_language(tmp_path):
 
 
 def test_switcher_off_ignores_the_locale_cookie(tmp_path):
-    """Ruling R7: with the switcher off nothing in the admin can change the
-    cookie, so a leftover one (it lives a year) must not beat the resolver
-    or the browser's language."""
     client, _ = hello_client(tmp_path, locale_switcher=False, locale_resolver=lambda request, principal: "fr")
     client.cookies.set("admin_locale", "ru")
     page = client.get("/admin/hello").text
@@ -192,9 +189,6 @@ def test_acached_principal_returns_none_with_no_authenticator():
 
 
 def test_acached_principal_also_works_with_a_sync_authenticator():
-    """Backward compatibility: a plain sync Authenticator (the common
-    case) still works through the async entrypoint."""
-
     class SyncAuthenticator:
         def authenticate(self, request):
             return Principal(id="sync-u1")
